@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+**/dist
+.git
+.env
+.env.local
+.env.prod
+backups
+apps/api/data
+apps/web/test-results
+apps/web/playwright-report
+*.log

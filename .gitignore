@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+data/
+apps/web/public/map_tiles/
+apps/web/public/textures/
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/blob-report/

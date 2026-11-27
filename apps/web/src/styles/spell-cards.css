@@ -1,0 +1,493 @@
+/* ==============================================================================
+   LSS SPELL CARDS (63mm x 88mm, 3x3 GRID ON A4, 1px BLACK BORDER)
+   Ported 1:1 from v2 style.css#L11320-11675 & #L12078-12160
+   ============================================================================== */
+
+.lss-sc-measurer {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  width: 63mm;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.lss-classic-spellcards-page {
+  padding: 9mm 6mm !important;
+  align-items: center;
+  justify-content: flex-start;
+  height: auto !important;
+  min-height: 100mm !important;
+  background: #ffffff;
+  color: #18181b;
+}
+
+.lss-sc-page-banner {
+  width: 100%;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #52525b;
+  margin-bottom: 6px;
+}
+
+.lss-spellcards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 63mm);
+  grid-auto-rows: 88mm;
+  row-gap: 14px;
+  column-gap: 3mm;
+  width: 196mm;
+  max-width: 100%;
+  justify-content: center;
+  margin: 0 auto;
+}
+
+.lss-spellcard {
+  position: relative;
+  box-sizing: border-box;
+  width: 63mm;
+  height: 88mm;
+  min-width: 63mm;
+  max-width: 63mm;
+  min-height: 88mm;
+  max-height: 88mm;
+  padding: 0.7mm;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+  color: #18181b;
+  overflow: hidden;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.lss-spellcard.is-selectable {
+  overflow: visible;
+}
+
+.lss-spellcard.is-unchecked {
+  opacity: 0.42;
+  filter: grayscale(0.45);
+}
+
+.lss-spellcard.is-unchecked .lss-sc-select-pill {
+  opacity: 1;
+}
+
+.lss-sc-crop {
+  display: none;
+  position: absolute;
+  width: 2.2mm;
+  height: 2.2mm;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.lss-sc-crop.is-tl {
+  top: 0;
+  left: 0;
+  border-top: 0.45pt solid rgba(24, 24, 27, 0.52);
+  border-left: 0.45pt solid rgba(24, 24, 27, 0.52);
+}
+
+.lss-sc-crop.is-tr {
+  top: 0;
+  right: 0;
+  border-top: 0.45pt solid rgba(24, 24, 27, 0.52);
+  border-right: 0.45pt solid rgba(24, 24, 27, 0.52);
+}
+
+.lss-sc-crop.is-bl {
+  bottom: 0;
+  left: 0;
+  border-bottom: 0.45pt solid rgba(24, 24, 27, 0.52);
+  border-left: 0.45pt solid rgba(24, 24, 27, 0.52);
+}
+
+.lss-sc-crop.is-br {
+  bottom: 0;
+  right: 0;
+  border-bottom: 0.45pt solid rgba(24, 24, 27, 0.52);
+  border-right: 0.45pt solid rgba(24, 24, 27, 0.52);
+}
+
+.lss-sc-select-pill {
+  position: absolute;
+  top: -9px;
+  right: 2px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(24, 24, 27, 0.96);
+  border: 1px solid #d4af37;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  color: #fef08a;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+  user-select: none;
+}
+
+.lss-sc-select-pill input {
+  width: 10px;
+  height: 10px;
+  margin: 0;
+  accent-color: #d4af37;
+  cursor: pointer;
+}
+
+.lss-sc-container {
+  flex: 1;
+  min-height: 0;
+  background: #ffffff;
+  border: 1px solid #18181b;
+  border-radius: 2mm;
+  padding: 1.4mm 1.8mm 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.lss-sc-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 5.2mm;
+  padding-bottom: 0.9mm;
+  border-bottom: 0.5pt solid #d4d4d8;
+  flex-shrink: 0;
+}
+
+.lss-sc-level {
+  font-weight: 800;
+  font-size: 7.6pt;
+  min-width: 13px;
+  height: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0.75pt solid #27272a;
+  border-radius: 2px;
+  padding: 0 2px;
+  line-height: 1;
+  color: #111827;
+  flex-shrink: 0;
+}
+
+.lss-sc-title {
+  flex: 1;
+  margin: 0;
+  font-size: 7.4pt;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: left;
+  color: #111827;
+  word-break: break-word;
+}
+
+.lss-sc-part {
+  font-size: 6.4pt;
+  font-weight: 700;
+  color: #3f3f46;
+  border-left: 0.6pt solid #d4d4d8;
+  padding-left: 3px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.lss-sc-info {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: 2.5px;
+  padding: 0.85mm 0;
+  border-bottom: 0.5pt solid #d4d4d8;
+  font-size: 5.8pt;
+  font-weight: 600;
+  color: #18181b;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.lss-sc-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 11px;
+  height: 11px;
+  border: 0.75pt solid #52525b;
+  border-radius: 2px;
+  font-size: 5.2pt;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.lss-sc-badge.is-conc {
+  background: #f4f4f5;
+  color: #18181b;
+}
+
+.lss-sc-badge.is-rit {
+  background: #ffffff;
+  color: #18181b;
+}
+
+.lss-sc-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5px;
+  min-width: 0;
+  white-space: nowrap;
+  background: #f4f4f5;
+  border-radius: 2px;
+  padding: 0.3mm 0.85mm;
+}
+
+.lss-sc-tag span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 16.5mm;
+}
+
+.lss-sc-tag svg {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+}
+
+.lss-sc-text {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 1.1mm 0.2mm;
+  font-size: 6.35pt;
+  line-height: 1.27;
+  color: #18181b;
+  text-align: left;
+  word-break: break-word;
+}
+
+.lss-sc-text p {
+  margin: 0 0 2.3px;
+}
+
+.lss-sc-text p:last-child {
+  margin-bottom: 0;
+}
+
+.lss-sc-bullets {
+  margin: 0 0 2.3px;
+  padding-left: 9px;
+}
+
+.lss-sc-bullets li {
+  margin-bottom: 1px;
+}
+
+.lss-sc-higher {
+  margin-top: 2px;
+  padding-top: 2px;
+  border-top: 0.5pt dashed #d4d4d8;
+}
+
+.lss-sc-footer {
+  flex-shrink: 0;
+  border-top: 0.5pt solid #d4d4d8;
+  padding: 0.75mm 0 0.9mm;
+  font-size: 5.65pt;
+  color: #27272a;
+  background: #ffffff;
+}
+
+.lss-sc-comp {
+  display: flex;
+  align-items: flex-start;
+  gap: 2.5px;
+  font-size: 5.5pt;
+  line-height: 1.15;
+  padding-bottom: 0.65mm;
+  margin-bottom: 0.6mm;
+  border-bottom: 0.5pt solid #d4d4d8;
+  word-break: break-word;
+}
+
+.lss-sc-comp svg {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  margin-top: 0.5px;
+}
+
+.lss-sc-footer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.lss-sc-school-en {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.lss-sc-src {
+  background: #18181b;
+  color: #ffffff;
+  font-size: 5pt;
+  font-weight: 800;
+  padding: 0.5px 3px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* Preview modal bar & scroll */
+.lss-sc-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+}
+
+.lss-sc-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.84rem;
+}
+
+.lss-sc-preview-scroll {
+  max-height: 68vh;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Isolated print portal (hidden on screen) */
+.spellcards-print-stage {
+  display: none;
+}
+
+/* Mobile <= 900px */
+@media (max-width: 900px) {
+  .lss-classic-spellcards-page {
+    padding: 10px 8px !important;
+  }
+
+  .lss-spellcards-grid {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    row-gap: 14px;
+    column-gap: 0;
+    justify-items: center;
+  }
+
+  .lss-sc-preview-scroll {
+    padding: 4px;
+    max-height: 60vh;
+  }
+}
+
+/* Print / PDF: 3x3 63mm x 88mm cards */
+@media print {
+  .sheet-root .lss-classic-page.lss-classic-spellcards-page,
+  .spellcards-print-stage .lss-classic-spellcards-page {
+    width: 100% !important;
+    max-width: none !important;
+    height: 274mm !important;
+    min-height: 274mm !important;
+    max-height: 274mm !important;
+    padding: 4mm 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    overflow: hidden !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+
+  .sheet-root .lss-classic-page.lss-classic-spellcards-page:last-child,
+  .spellcards-print-stage .lss-classic-spellcards-page:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+
+  .lss-spellcards-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, 63mm) !important;
+    grid-auto-rows: 88mm !important;
+    gap: 0 !important;
+    width: 189mm !important;
+    max-width: none !important;
+    margin: 0 auto !important;
+    justify-content: center !important;
+  }
+
+  .lss-spellcard,
+  .lss-spellcard.is-selectable {
+    width: 63mm !important;
+    height: 88mm !important;
+    min-width: 63mm !important;
+    max-width: 63mm !important;
+    min-height: 88mm !important;
+    max-height: 88mm !important;
+    overflow: hidden !important;
+    opacity: 1 !important;
+    filter: none !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .lss-sc-crop {
+    display: block !important;
+  }
+
+  .lss-sc-select-pill {
+    display: none !important;
+  }
+
+  body.printing-spellcards-only .app-shell,
+  body.printing-spellcards-only .modal-overlay,
+  body.printing-spellcards-only .toast-banner,
+  body.printing-spellcards-only .blackwall-backdrop {
+    display: none !important;
+  }
+
+  body.printing-spellcards-only .spellcards-print-stage {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+}

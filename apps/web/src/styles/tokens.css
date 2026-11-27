@@ -1,0 +1,256 @@
+/* ==============================================================================
+   GREYHAWK VTT 3.0 — THEME TOKENS (CYBERPUNK / BLACKWALL & PARCHMENT)
+   Ported from v2 style.css#L1-L260
+   ============================================================================== */
+
+:root,
+:root[data-theme="cyberpunk"] {
+  --bg-main: #0c1116;
+  --bg-card: rgba(23, 32, 38, 0.88);
+  --bg-card-hover: rgba(31, 43, 51, 0.92);
+  --bg-surface: rgba(26, 33, 39, 0.82);
+  --bg-sub-menu: rgba(29, 40, 47, 0.88);
+  --bg-input: rgba(14, 20, 24, 0.92);
+  --bg-gradient: linear-gradient(135deg, rgba(28, 39, 46, 0.9), rgba(19, 26, 32, 0.9));
+  --bg-secondary-gradient: linear-gradient(135deg, rgba(34, 44, 51, 0.9), rgba(23, 32, 38, 0.9));
+  --border-color: rgba(255, 255, 255, 0.09);
+  --border-hover: #3567c9;
+  --border-accent: #3567c9;
+  --border-gold: #c99a45;
+  --border-gradient: #1c386b;
+  --text-main: #ffffff;
+  --text-color: #c3d1da;
+  --text-muted: #7d8f9c;
+  --text-gold: #ffd700;
+  --text-crimson: #ff5252;
+
+  --primary: #3567c9;
+  --primary-hover: #325cab;
+  --primary-active: #2552a5;
+  --primary-disabled: #2552a5ab;
+  --primary-select: rgba(53, 103, 201, 0.25);
+
+  --accent-red: #d36363;
+  --accent-red-hover: #e04848;
+  --accent-gold: #c99a45;
+  --accent-gold-hover: #e5b967;
+  --accent-green: #3dd13d;
+  --accent-green-hover: #48e648;
+  --accent-blue: #3567c9;
+
+  --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --statblock-bg: rgba(23, 32, 38, 0.92);
+  --statblock-border: #3567c9;
+  --statblock-bar: rgba(29, 40, 47, 0.85);
+  --radius: 8px;
+
+  --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
+  --font-heading: var(--font-serif);
+  --font-sans: 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+  --gold: var(--text-gold);
+  --bg-panel: var(--bg-card);
+}
+
+:root[data-theme="parchment"],
+:root[data-theme="light"],
+[data-theme="parchment"],
+[data-theme="light"] {
+  --bg-main: #ebe0c8;
+  --bg-card: rgba(252, 246, 233, 0.88);
+  --bg-card-hover: rgba(246, 236, 212, 0.96);
+  --bg-surface: rgba(238, 226, 198, 0.78);
+  --bg-sub-menu: rgba(230, 215, 184, 0.9);
+  --bg-input: rgba(255, 251, 242, 0.94);
+  --bg-gradient: linear-gradient(135deg, #f3e9d2, #e7d8b7);
+  --bg-secondary-gradient: linear-gradient(135deg, #f3e9d2, #e7d8b7);
+  --border-color: rgba(112, 82, 42, 0.24);
+  --border-hover: #8d5c12;
+  --border-accent: #274e96;
+  --border-gold: #a56e1e;
+  --border-gradient: #c4a468;
+  --text-main: #241910;
+  --text-color: #38291d;
+  --text-muted: #6e5a46;
+  --text-gold: #8d5c12;
+  --text-crimson: #9e2222;
+
+  --primary: #274e96;
+  --primary-hover: #1d3f7a;
+  --primary-active: #153161;
+  --primary-disabled: #274e96ab;
+  --primary-select: rgba(39, 78, 150, 0.18);
+
+  --accent-red: #9e2222;
+  --accent-red-hover: #7f1919;
+  --accent-gold: #a56e1e;
+  --accent-gold-hover: #895913;
+  --accent-green: #1e7c34;
+  --accent-green-hover: #166128;
+  --accent-blue: #274e96;
+
+  --card-shadow: 0 4px 16px rgba(56, 36, 16, 0.11);
+  --statblock-bg: rgba(254, 250, 240, 0.95);
+  --statblock-border: #8d5c12;
+  --statblock-bar: rgba(229, 214, 182, 0.9);
+  --gold: var(--text-gold);
+  --bg-panel: var(--bg-card);
+  --font-heading: var(--font-serif);
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-main);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary);
+}
+[data-theme="parchment"] ::-webkit-scrollbar-thumb,
+[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+/* ==============================================================================
+   BLACKWALL / MATRIX DIGITAL RAIN BACKDROP
+   ============================================================================== */
+.blackwall-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: -1;
+  overflow: hidden;
+  background-color: var(--bg-main);
+}
+
+#blackwall-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.55;
+  filter: blur(1.5px);
+  transition: opacity 0.4s ease;
+}
+
+[data-theme="parchment"] #blackwall-canvas,
+[data-theme="light"] #blackwall-canvas {
+  opacity: 0.16;
+  filter: blur(2px);
+}
+
+.blackwall-blur-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+  background: radial-gradient(circle at 50% 50%, rgba(12, 17, 22, 0.22) 0%, rgba(8, 11, 14, 0.78) 100%);
+  pointer-events: none;
+}
+
+[data-theme="parchment"] .blackwall-blur-overlay,
+[data-theme="light"] .blackwall-blur-overlay {
+  background: radial-gradient(circle at 50% 50%, rgba(249, 246, 241, 0.12) 0%, rgba(235, 229, 208, 0.72) 100%);
+}
+
+.blackwall-vignette {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  box-shadow: inset 0 0 160px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+}
+
+[data-theme="parchment"] .blackwall-vignette,
+[data-theme="light"] .blackwall-vignette {
+  box-shadow: inset 0 0 120px rgba(120, 100, 70, 0.25);
+}
+
+#blackwall-words-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.95;
+  transition: opacity 0.4s ease;
+}
+
+[data-theme="parchment"] #blackwall-words-canvas,
+[data-theme="light"] #blackwall-words-canvas {
+  opacity: 0.85;
+}
+
+/* Parchment Texture Backdrop & Leather Sidebar */
+body[data-theme="parchment"] {
+  background-color: #ebe0c8;
+}
+
+body[data-theme="parchment"]::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-color: #ebe0c8;
+  background-image:
+    radial-gradient(ellipse at 50% 35%, rgba(255, 250, 238, 0.22) 0%, rgba(124, 90, 44, 0.18) 100%),
+    url('/textures/parchment_paper.webp');
+  background-size: auto, 480px 480px;
+}
+
+body[data-theme="parchment"] .ttg-sidebar {
+  background: #271b13 url('/textures/dark_leather.webp') repeat;
+  background-size: 320px 320px;
+  border-right: 1px solid rgba(182, 134, 62, 0.5);
+  box-shadow: 4px 0 22px rgba(34, 21, 10, 0.42);
+}
+
+body[data-theme="parchment"] .ttg-mobile-topbar {
+  background: #271b13 url('/textures/dark_leather.webp') repeat;
+  background-size: 320px 320px;
+  border-bottom: 1px solid rgba(182, 134, 62, 0.5);
+}
+
+body[data-theme="parchment"] .ttg-sidebar .ttg-rail-btn {
+  color: #cdb89b;
+}
+
+body[data-theme="parchment"] .ttg-sidebar .ttg-rail-btn:hover {
+  color: #fff3d6;
+  background: rgba(182, 134, 62, 0.18);
+  border-color: rgba(212, 160, 23, 0.45);
+}
+
+body[data-theme="parchment"] .ttg-sidebar .ttg-rail-btn.active {
+  color: #ffe8ad;
+  background: rgba(165, 110, 30, 0.34);
+  border-color: rgba(212, 160, 23, 0.72);
+}
+
+body[data-theme="parchment"] .ttg-sidebar .ttg-rail-btn.active::before {
+  background: #ffd166;
+  box-shadow: 0 0 8px rgba(255, 209, 102, 0.7);
+}
+
+body[data-theme="parchment"] .ttg-mobile-topbar .mobile-brand-meta strong,
+body[data-theme="parchment"] .ttg-mobile-topbar .mobile-brand-kicker {
+  color: #f6e7cb;
+}

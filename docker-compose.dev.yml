@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: greyhawk3_pg_dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: greyhawk
+      POSTGRES_PASSWORD: greyhawk_dev_password
+      POSTGRES_DB: greyhawk_vtt
+    ports:
+      - '5432:5432'
+    volumes:
+      - pg_dev_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U greyhawk -d greyhawk_vtt']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pg_dev_data:
