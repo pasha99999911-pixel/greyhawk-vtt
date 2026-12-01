@@ -53,6 +53,11 @@ export interface DisabledBlocks {
   [key: string]: string[];
 }
 
+export interface ClassicLayoutConfig {
+  hiddenBlocks?: string[];
+  customTitles?: Record<string, string>;
+}
+
 export interface SheetBonusSource {
   type?: string;
   refId?: string;
@@ -251,6 +256,7 @@ export interface LssInnerData {
   inspiration: boolean;
   avatar: Record<string, unknown> | null;
   prof: Record<string, ScalarField<boolean>>;
+  classicLayout?: ClassicLayoutConfig;
   createdAt: string;
   [key: string]: unknown;
 }

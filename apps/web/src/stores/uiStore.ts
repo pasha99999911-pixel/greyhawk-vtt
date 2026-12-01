@@ -1,12 +1,28 @@
 import { create } from 'zustand';
 import type { AppTab } from '@greyhawk/shared';
 
-export type ThemeMode = 'cyberpunk' | 'parchment';
-export type MechanicsSubTab = 'bestiary' | 'spells' | 'feats';
+export type ThemeMode = 'cyberpunk' | 'parchment' | 'pony';
+export type MechanicsSubTab =
+  | 'bestiary'
+  | 'spells'
+  | 'feats'
+  | 'races'
+  | 'classes'
+  | 'backgrounds'
+  | 'equipment';
 
 export interface ToastState {
   text: string;
   kind: 'ok' | 'err';
+}
+
+export interface SelectedClassFeatureTarget {
+  classSlug: string;
+  featureId?: string;
+  featureName?: string;
+  subclassId?: string;
+  subclassName?: string;
+  nonce: number;
 }
 
 const DEFAULT_MEME_PHRASES = [
@@ -29,6 +45,7 @@ const DEFAULT_MEME_PHRASES = [
 const VALID_TABS: ReadonlySet<AppTab> = new Set<AppTab>([
   'hub',
   'combat',
+  'plot',
   'map',
   'lore',
   'mechanics',
@@ -42,7 +59,7 @@ const VALID_TABS: ReadonlySet<AppTab> = new Set<AppTab>([
 function readInitialTheme(): ThemeMode {
   try {
     const saved = localStorage.getItem('greyhawk_theme');
-    if (saved === 'parchment' || saved === 'cyberpunk') {
+    if (saved === 'parchment' || saved === 'cyberpunk' || saved === 'pony') {
       return saved;
     }
   } catch {
@@ -57,7 +74,10 @@ function applyThemeToDocument(theme: ThemeMode): void {
   document.body.setAttribute('data-theme', theme);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute('content', theme === 'parchment' ? '#ebe0c8' : '#0c1116');
+    meta.setAttribute(
+      'content',
+      theme === 'pony' ? '#ffd1ea' : theme === 'parchment' ? '#ebe0c8' : '#0c1116'
+    );
   }
 }
 
@@ -100,21 +120,33 @@ export interface UiState {
   activeTab: AppTab;
   mechanicsSubTab: MechanicsSubTab;
   selectedBestiaryMonsterId: string | null;
+  selectedCompendiumEntrySlug: string | null;
+  selectedClassFeature: SelectedClassFeatureTarget | null;
   selectedLoreEntryId: string | null;
   selectedMapMarkerId: string | null;
+  selectedPlotSessionId: string | null;
+  selectedPlotSceneSetId: string | null;
+  plotSubTab: 'sessions' | 'sceneSets' | 'quests';
   selectedSpellPrintSlugs: string[];
   spellModalQuery: string | null;
   toast: ToastState | null;
   impersonateAccountId: string | null;
   loginModalOpen: boolean;
+  globalSearchOpen: boolean;
+  dmScreenOpen: boolean;
   customPhrases: string[];
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
   setActiveTab: (tab: AppTab) => void;
   setMechanicsSubTab: (subTab: MechanicsSubTab) => void;
   setSelectedBestiaryMonsterId: (id: string | null) => void;
+  setSelectedCompendiumEntrySlug: (slug: string | null) => void;
+  setSelectedClassFeature: (target: SelectedClassFeatureTarget | null) => void;
   setSelectedLoreEntryId: (id: string | null) => void;
   setSelectedMapMarkerId: (id: string | null) => void;
+  setSelectedPlotSessionId: (id: string | null) => void;
+  setSelectedPlotSceneSetId: (id: string | null) => void;
+  setPlotSubTab: (subTab: 'sessions' | 'sceneSets' | 'quests') => void;
   toggleSpellPrintSlug: (slug: string) => void;
   setSpellPrintSlugs: (slugs: string[]) => void;
   setSpellModalQuery: (query: string | null) => void;
@@ -122,6 +154,8 @@ export interface UiState {
   clearToast: () => void;
   setImpersonateAccountId: (accountId: string | null) => void;
   setLoginModalOpen: (open: boolean) => void;
+  setGlobalSearchOpen: (open: boolean) => void;
+  setDmScreenOpen: (open: boolean) => void;
   setCustomPhrases: (phrases: string[]) => void;
 }
 
@@ -133,13 +167,20 @@ export const useUiStore = create<UiState>((set, get) => ({
   activeTab: readInitialTab(),
   mechanicsSubTab: 'bestiary',
   selectedBestiaryMonsterId: null,
+  selectedCompendiumEntrySlug: null,
+  selectedClassFeature: null,
   selectedLoreEntryId: null,
   selectedMapMarkerId: null,
+  selectedPlotSessionId: null,
+  selectedPlotSceneSetId: null,
+  plotSubTab: 'sessions',
   selectedSpellPrintSlugs: readInitialPrintSlugs(),
   spellModalQuery: null,
   toast: null,
   impersonateAccountId: null,
   loginModalOpen: false,
+  globalSearchOpen: false,
+  dmScreenOpen: false,
   customPhrases: readInitialPhrases(),
 
   setTheme: (theme) => {
@@ -153,7 +194,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   },
 
   toggleTheme: () => {
-    const next: ThemeMode = get().theme === 'cyberpunk' ? 'parchment' : 'cyberpunk';
+    const cur = get().theme;
+    const next: ThemeMode = cur === 'cyberpunk' ? 'parchment' : cur === 'parchment' ? 'pony' : 'cyberpunk';
     get().setTheme(next);
   },
 
@@ -171,9 +213,19 @@ export const useUiStore = create<UiState>((set, get) => ({
 
   setSelectedBestiaryMonsterId: (selectedBestiaryMonsterId) => set({ selectedBestiaryMonsterId }),
 
+  setSelectedCompendiumEntrySlug: (selectedCompendiumEntrySlug) => set({ selectedCompendiumEntrySlug }),
+
+  setSelectedClassFeature: (selectedClassFeature) => set({ selectedClassFeature }),
+
   setSelectedLoreEntryId: (selectedLoreEntryId) => set({ selectedLoreEntryId }),
 
   setSelectedMapMarkerId: (selectedMapMarkerId) => set({ selectedMapMarkerId }),
+
+  setSelectedPlotSessionId: (selectedPlotSessionId) => set({ selectedPlotSessionId }),
+
+  setSelectedPlotSceneSetId: (selectedPlotSceneSetId) => set({ selectedPlotSceneSetId }),
+
+  setPlotSubTab: (plotSubTab) => set({ plotSubTab }),
 
   toggleSpellPrintSlug: (slug) => {
     const prev = get().selectedSpellPrintSlugs;
@@ -215,6 +267,14 @@ export const useUiStore = create<UiState>((set, get) => ({
 
   setLoginModalOpen: (open) => {
     set({ loginModalOpen: open });
+  },
+
+  setGlobalSearchOpen: (globalSearchOpen) => {
+    set({ globalSearchOpen });
+  },
+
+  setDmScreenOpen: (dmScreenOpen) => {
+    set({ dmScreenOpen });
   },
 
   setCustomPhrases: (phrases) => {

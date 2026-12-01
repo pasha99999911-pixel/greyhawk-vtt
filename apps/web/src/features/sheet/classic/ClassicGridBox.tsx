@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CharacterRecord, DerivedSheet, TiptapDoc } from '@greyhawk/shared';
-import { Pencil } from 'lucide-react';
+import { EyeOff, Pencil } from 'lucide-react';
 import type { SpellIndex } from '../../../lib/formatters';
 import {
   getTextBlockFontSize,
@@ -10,6 +10,11 @@ import {
   type SheetModalState
 } from '../sheetHelpers';
 import { LssRichEditor } from '../tiptap';
+import {
+  getClassicBlockTitle,
+  setClassicBlockTitle,
+  toggleClassicBlock
+} from './classicBlocks';
 
 export interface ClassicGridPaperProps {
   char: CharacterRecord;
@@ -178,6 +183,7 @@ export function ClassicGridPaper({
 
 export interface ClassicFrameBoxProps {
   title?: string;
+  layoutId?: string;
   corner?: 'tl' | 'tr' | 'bl' | 'br';
   extraHeadLeft?: ReactNode;
   extraHeadRight?: ReactNode;
@@ -197,6 +203,7 @@ export interface ClassicFrameBoxProps {
 
 export function ClassicFrameBox({
   title,
+  layoutId,
   corner,
   extraHeadLeft,
   extraHeadRight,
@@ -213,16 +220,106 @@ export function ClassicFrameBox({
   onOpenModal,
   onRoll
 }: ClassicFrameBoxProps) {
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [draftTitle, setDraftTitle] = useState('');
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+
+  const canCustomize = Boolean(layoutId && editable && char && updateChar);
+  const effectiveTitle =
+    title && layoutId && char ? getClassicBlockTitle(char, layoutId, title) : title;
+
+  useEffect(() => {
+    if (editingTitle) {
+      titleInputRef.current?.focus();
+      titleInputRef.current?.select();
+    }
+  }, [editingTitle]);
+
+  const startRename = () => {
+    if (!canCustomize || !layoutId || !char || !title) return;
+    const custom = char.lss.data.classicLayout?.customTitles?.[layoutId] ?? '';
+    setDraftTitle(custom || effectiveTitle || title);
+    setEditingTitle(true);
+  };
+
+  const commitRename = () => {
+    if (!editingTitle) return;
+    setEditingTitle(false);
+    if (!layoutId || !updateChar || !title) return;
+    const trimmed = draftTitle.trim();
+    const nextVal = trimmed === title.trim() ? '' : trimmed;
+    updateChar(
+      (c) => {
+        setClassicBlockTitle(c, layoutId, nextVal);
+      },
+      { immediate: true }
+    );
+  };
+
+  const cancelRename = () => {
+    setEditingTitle(false);
+  };
+
+  const handleHide = () => {
+    if (!layoutId || !updateChar) return;
+    updateChar(
+      (c) => {
+        toggleClassicBlock(c, layoutId);
+      },
+      { immediate: true }
+    );
+  };
+
   return (
     <div
       className={`lss-fbox ${extraClass}`.trim()}
       data-corner={corner}
       data-text-block={blockKey}
+      data-layout-id={layoutId}
     >
       {title && (
         <div className="lss-fhead">
           <span className="lss-fhead-side is-left">{extraHeadLeft}</span>
-          <span className="lss-fhead-title">{title}</span>
+          {editingTitle ? (
+            <input
+              ref={titleInputRef}
+              type="text"
+              className="lss-fhead-title-input no-print"
+              value={draftTitle}
+              placeholder={title}
+              aria-label="Переименовать заголовок блока"
+              onChange={(e) => setDraftTitle(e.target.value)}
+              onBlur={commitRename}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitRename();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  cancelRename();
+                }
+              }}
+            />
+          ) : canCustomize ? (
+            <span
+              className="lss-fhead-title is-renamable"
+              role="button"
+              tabIndex={0}
+              title="Нажмите, чтобы переименовать заголовок (пустое поле — вернуть стандартное)"
+              onClick={startRename}
+              onDoubleClick={startRename}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  startRename();
+                }
+              }}
+            >
+              {effectiveTitle}
+            </span>
+          ) : (
+            <span className="lss-fhead-title">{effectiveTitle}</span>
+          )}
           <span className="lss-fhead-side is-right">
             {extraHeadRight}
             {blockKey && editable && onOpenModal && (
@@ -235,6 +332,17 @@ export function ClassicFrameBox({
                 <Pencil size={11} />
               </button>
             )}
+            {canCustomize && (
+              <button
+                type="button"
+                className="lss-c-head-btn lss-c-hide-btn no-print"
+                title="Скрыть блок (можно вернуть в «Настройка блоков»)"
+                aria-label={`Скрыть блок ${effectiveTitle}`}
+                onClick={handleHide}
+              >
+                <EyeOff size={10} />
+              </button>
+            )}
           </span>
         </div>
       )}
@@ -245,7 +353,7 @@ export function ClassicFrameBox({
             char={char}
             derived={derived}
             blockKey={blockKey}
-            titleForRoll={title}
+            titleForRoll={effectiveTitle}
             twoCol={twoCol}
             editable={editable}
             spellIndex={spellIndex}

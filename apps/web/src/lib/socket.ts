@@ -31,6 +31,7 @@ export function initSocketListeners(queryClient: QueryClient): Socket {
     socket.off('lore:updated');
     socket.off('party:updated');
     socket.off('dm-notes:updated');
+    socket.off('plot:updated');
 
     socket.on('world:updated', () => {
       void queryClient.invalidateQueries({ queryKey: ['world'] });
@@ -71,6 +72,10 @@ export function initSocketListeners(queryClient: QueryClient): Socket {
 
     socket.on('dm-notes:updated', () => {
       void queryClient.invalidateQueries({ queryKey: ['dm-notes'] });
+    });
+
+    socket.on('plot:updated', () => {
+      void queryClient.invalidateQueries({ queryKey: ['plot'] });
     });
   }
 

@@ -740,7 +740,7 @@
 }
 
 /* Mobile Android <= 900px: single scroll, zero horizontal overflow */
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   .lss-hero-identity {
     flex-direction: column;
     align-items: stretch;

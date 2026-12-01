@@ -125,11 +125,102 @@ export interface DiceLogEntry {
   createdAt: string;
 }
 
+export interface CombatLogEntry {
+  id: string;
+  round: number;
+  type: 'damage' | 'heal' | 'roll' | 'action' | 'turn';
+  actorId?: string | null;
+  actorName: string;
+  actorIsPlayer?: boolean;
+  targetId?: string | null;
+  targetName?: string;
+  amount?: number;
+  effectiveAmount?: number;
+  detail?: string;
+  createdAt: string;
+}
+
 export interface CombatStateDto {
   id: string;
   round: number;
   activeTurnIdx: number;
   combatants: unknown[];
   diceLog: DiceLogEntry[];
+  combatLog?: CombatLogEntry[];
+  updatedAt: string;
+}
+
+export interface SessionEncounterMonster {
+  monsterId?: string;
+  name: string;
+  count: number;
+  cr?: string;
+}
+
+export type SessionSceneKind = 'intro' | 'social' | 'explore' | 'combat' | 'climax';
+
+export interface SessionSceneItem {
+  id: string;
+  title: string;
+  kind: SessionSceneKind;
+  done: boolean;
+  readAloud: string;
+  dmNotes: string;
+  encounterMonsters: SessionEncounterMonster[];
+}
+
+export interface SessionClueItem {
+  id: string;
+  text: string;
+  found: boolean;
+}
+
+export type CampaignSessionStatus = 'draft' | 'ready' | 'done';
+
+export interface CampaignSessionItem {
+  id: string;
+  number: number;
+  title: string;
+  status: CampaignSessionStatus;
+  oerthDate: string;
+  hook: string;
+  goals: string;
+  scenes: SessionSceneItem[];
+  clues: SessionClueItem[];
+  npcs: string;
+  loot: string;
+  recap: string;
+  updatedAt: string;
+}
+
+export type CampaignQuestStatus = 'active' | 'background' | 'completed' | 'failed';
+
+export interface CampaignQuestItem {
+  id: string;
+  title: string;
+  status: CampaignQuestStatus;
+  giver: string;
+  location: string;
+  reward: string;
+  oerthDate: string;
+  description: string;
+  dmNotes: string;
+  updatedAt: string;
+}
+
+export interface CampaignSceneSetItem {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
+  scenes: SessionSceneItem[];
+  updatedAt: string;
+}
+
+export interface CampaignPlotStateDto {
+  id: string;
+  sessions: CampaignSessionItem[];
+  sceneSets: CampaignSceneSetItem[];
+  quests: CampaignQuestItem[];
   updatedAt: string;
 }

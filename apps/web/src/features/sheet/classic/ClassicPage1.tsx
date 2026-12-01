@@ -8,7 +8,7 @@ import {
   type CharacterRecord,
   type DerivedSheet
 } from '@greyhawk/shared';
-import { Calculator, Settings, Star } from 'lucide-react';
+import { Calculator, EyeOff, Settings, Star } from 'lucide-react';
 import type { SpellIndex } from '../../../lib/formatters';
 import {
   cycleProfRank,
@@ -17,6 +17,11 @@ import {
   type SheetModalState
 } from '../sheetHelpers';
 import { ClassicFrameBox, ClassicGridPaper } from './ClassicGridBox';
+import {
+  getClassicBlockTitle,
+  isClassicBlockHidden,
+  toggleClassicBlock
+} from './classicBlocks';
 
 interface ClassicPage1Props {
   char: CharacterRecord;
@@ -194,8 +199,24 @@ export function ClassicPage1({
     );
   };
 
-  const profHardwareBox = (
-    <div className="lss-fbox lss-p1-prof-box" data-corner="bl" data-text-block="prof">
+  const showProf = !isClassicBlockHidden(char, 'prof');
+  const showWeapons = !isClassicBlockHidden(char, 'weapons');
+  const showTraits = !isClassicBlockHidden(char, 'traits');
+  const showAttacks = !isClassicBlockHidden(char, 'attacks');
+  const showFeats = !isClassicBlockHidden(char, 'feats');
+  const profSubTitle = getClassicBlockTitle(
+    char,
+    'prof',
+    'ВЛАДЕНИЕ ИНСТРУМЕНТАМИ И ЯЗЫКАМИ'
+  );
+
+  const profHardwareBox = showProf ? (
+    <div
+      className="lss-fbox lss-p1-prof-box"
+      data-corner="bl"
+      data-text-block="prof"
+      data-layout-id="prof"
+    >
       <div className="lss-p1-prof-checks">
         <div className="lss-p1-prof-row">
           <span className="lss-p1-prof-tag">ДОСПЕХИ</span>
@@ -261,19 +282,39 @@ export function ClassicPage1({
           })}
         </div>
       </div>
-      <div className="lss-p1-prof-sub">ВЛАДЕНИЕ ИНСТРУМЕНТАМИ И ЯЗЫКАМИ</div>
+      <div className="lss-p1-prof-sub">
+        <span>{profSubTitle}</span>
+        {editable && (
+          <button
+            type="button"
+            className="lss-c-head-btn lss-c-hide-btn no-print"
+            title="Скрыть блок владений (можно вернуть в «Настройка блоков»)"
+            aria-label="Скрыть блок владений"
+            onClick={() =>
+              updateChar(
+                (c) => {
+                  toggleClassicBlock(c, 'prof');
+                },
+                { immediate: true }
+              )
+            }
+          >
+            <EyeOff size={10} />
+          </button>
+        )}
+      </div>
       <ClassicGridPaper
         char={char}
         derived={derived}
         blockKey="prof"
-        titleForRoll="Владения"
+        titleForRoll={profSubTitle}
         editable={editable}
         spellIndex={spellIndex}
         updateChar={updateChar}
         onRoll={onRoll}
       />
     </div>
-  );
+  ) : null;
 
   const exhaustionAndInsp = (
     <>
@@ -650,7 +691,7 @@ export function ClassicPage1({
       {/* Main 1.12fr : 1.88fr Body */}
       <div className="lss-p1-body">
         {is2024 ? (
-          <div className="lss-p1-left-pair">
+          <div className={`lss-p1-left-pair ${showProf ? '' : 'is-no-prof'}`.trim()}>
             <div className="lss-p1-col">
               <div className="lss-fbox">
                 <div className="lss-fhead">
@@ -675,7 +716,7 @@ export function ClassicPage1({
             {profHardwareBox}
           </div>
         ) : (
-          <div className="lss-p1-left-pair is-2014">
+          <div className={`lss-p1-left-pair is-2014 ${showProf ? '' : 'is-no-prof'}`.trim()}>
             <div className="lss-p1-col">
               {ABILITIES.map((ab) => renderAbilityCard2014(ab))}
               <div className="lss-fbox lss-c-passive-2014">
@@ -857,10 +898,16 @@ export function ClassicPage1({
           </div>
 
           {/* Weapons Table */}
-          <div className="lss-fbox lss-p1-weapons-box">
-            <div className="lss-fhead">
-              <span className="lss-fhead-side is-left">
-                {editable && (
+          {showWeapons && (
+            <ClassicFrameBox
+              title="ОРУЖИЕ И БОЕВЫЕ ЗАГОВОРЫ"
+              layoutId="weapons"
+              extraClass="lss-p1-weapons-box"
+              char={char}
+              editable={editable}
+              updateChar={updateChar}
+              extraHeadLeft={
+                editable ? (
                   <button
                     type="button"
                     className="lss-c-head-btn no-print"
@@ -869,11 +916,10 @@ export function ClassicPage1({
                   >
                     +
                   </button>
-                )}
-              </span>
-              <span className="lss-fhead-title">ОРУЖИЕ И БОЕВЫЕ ЗАГОВОРЫ</span>
-              <span className="lss-fhead-side is-right">
-                {editable && derived.weapons.length > 0 && (
+                ) : null
+              }
+              extraHeadRight={
+                editable && derived.weapons.length > 0 ? (
                   <button
                     type="button"
                     className="lss-c-head-btn no-print"
@@ -889,111 +935,76 @@ export function ClassicPage1({
                   >
                     &minus;
                   </button>
-                )}
-              </span>
-            </div>
-            <table className="lss-c-weapons-table">
-              <thead>
-                <tr>
-                  <th style={{ width: '28%' }}>Название</th>
-                  <th style={{ width: '16%' }}>Бонус / Сл</th>
-                  <th style={{ width: '26%' }}>Урон / Вид</th>
-                  <th style={{ width: '30%' }}>Заметки</th>
-                </tr>
-              </thead>
-              <tbody>
-                {derived.weapons.map((w) => (
-                  <tr key={w.id}>
-                    <td>
-                      <strong
-                        className="lss-c-wname"
-                        onClick={() => editable && onOpenModal({ type: 'weapon', weaponId: w.id })}
-                      >
-                        {w.name}
-                      </strong>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="lss-c-sk-btn"
-                        onClick={() =>
-                          onRoll(`1d20${formatSigned(w.attackBonus)}`, `Атака: ${w.name}`)
-                        }
-                      >
-                        {formatSigned(w.attackBonus)}
-                      </button>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="lss-c-sk-btn"
-                        onClick={() => onRoll(w.damageFormula, `Урон: ${w.name}`)}
-                      >
-                        {w.damageFormula}
-                        {w.damageType ? ` ${w.damageType}` : ''}
-                      </button>
-                    </td>
-                    <td>{w.notes}</td>
-                  </tr>
-                ))}
-                {Array.from({ length: weaponEmptyRows }, (_, idx) => (
-                  <tr key={`empty-${idx}`}>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* 2-Column Traits Box (flex: 1.55 with is-auto-cols) */}
-          <ClassicFrameBox
-            title="УМЕНИЯ И СПОСОБНОСТИ"
-            extraClass="lss-p1-traits-box"
-            blockKey="traits"
-            twoCol
-            char={char}
-            derived={derived}
-            editable={editable}
-            spellIndex={spellIndex}
-            updateChar={updateChar}
-            onOpenModal={onOpenModal}
-            onRoll={onRoll}
-          />
-
-          {/* Enlarged Attacks & Feats Row (flex: 1) */}
-          <div className="lss-p1-bottom2">
-            <ClassicFrameBox
-              title="АТАКИ И ЗАКЛИНАНИЯ"
-              extraClass="lss-p1-bot-box"
-              blockKey="attacks"
-              char={char}
-              derived={derived}
-              editable={editable}
-              spellIndex={spellIndex}
-              updateChar={updateChar}
-              onOpenModal={onOpenModal}
-              onRoll={onRoll}
-            />
-            <ClassicFrameBox
-              title="ЧЕРТЫ"
-              corner="br"
-              extraClass="lss-p1-bot-box"
-              extraHeadRight={
-                editable ? (
-                  <button
-                    type="button"
-                    className="lss-c-head-btn no-print"
-                    title="Выбрать из базы черт"
-                    onClick={() => onOpenModal({ type: 'feats' })}
-                  >
-                    <Star size={10} />
-                  </button>
                 ) : null
               }
-              blockKey="feats"
+            >
+              <table className="lss-c-weapons-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '28%' }}>Название</th>
+                    <th style={{ width: '16%' }}>Бонус / Сл</th>
+                    <th style={{ width: '26%' }}>Урон / Вид</th>
+                    <th style={{ width: '30%' }}>Заметки</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {derived.weapons.map((w) => (
+                    <tr key={w.id}>
+                      <td>
+                        <strong
+                          className="lss-c-wname"
+                          onClick={() =>
+                            editable && onOpenModal({ type: 'weapon', weaponId: w.id })
+                          }
+                        >
+                          {w.name}
+                        </strong>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="lss-c-sk-btn"
+                          onClick={() =>
+                            onRoll(`1d20${formatSigned(w.attackBonus)}`, `Атака: ${w.name}`)
+                          }
+                        >
+                          {formatSigned(w.attackBonus)}
+                        </button>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="lss-c-sk-btn"
+                          onClick={() => onRoll(w.damageFormula, `Урон: ${w.name}`)}
+                        >
+                          {w.damageFormula}
+                          {w.damageType ? ` ${w.damageType}` : ''}
+                        </button>
+                      </td>
+                      <td>{w.notes}</td>
+                    </tr>
+                  ))}
+                  {Array.from({ length: weaponEmptyRows }, (_, idx) => (
+                    <tr key={`empty-${idx}`}>
+                      <td>&nbsp;</td>
+                      <td>&nbsp;</td>
+                      <td>&nbsp;</td>
+                      <td>&nbsp;</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ClassicFrameBox>
+          )}
+
+          {/* 2-Column Traits Box (flex: 1.55 with is-auto-cols) */}
+          {showTraits && (
+            <ClassicFrameBox
+              title="УМЕНИЯ И СПОСОБНОСТИ"
+              layoutId="traits"
+              extraClass="lss-p1-traits-box"
+              blockKey="traits"
+              twoCol
               char={char}
               derived={derived}
               editable={editable}
@@ -1002,7 +1013,58 @@ export function ClassicPage1({
               onOpenModal={onOpenModal}
               onRoll={onRoll}
             />
-          </div>
+          )}
+
+          {/* Enlarged Attacks & Feats Row (flex: 1) */}
+          {(showAttacks || showFeats) && (
+            <div
+              className={`lss-p1-bottom2 ${showAttacks && showFeats ? '' : 'is-single'}`.trim()}
+            >
+              {showAttacks && (
+                <ClassicFrameBox
+                  title="АТАКИ И ЗАКЛИНАНИЯ"
+                  layoutId="attacks"
+                  extraClass="lss-p1-bot-box"
+                  blockKey="attacks"
+                  char={char}
+                  derived={derived}
+                  editable={editable}
+                  spellIndex={spellIndex}
+                  updateChar={updateChar}
+                  onOpenModal={onOpenModal}
+                  onRoll={onRoll}
+                />
+              )}
+              {showFeats && (
+                <ClassicFrameBox
+                  title="ЧЕРТЫ"
+                  layoutId="feats"
+                  corner="br"
+                  extraClass="lss-p1-bot-box"
+                  extraHeadRight={
+                    editable ? (
+                      <button
+                        type="button"
+                        className="lss-c-head-btn no-print"
+                        title="Выбрать из базы черт"
+                        onClick={() => onOpenModal({ type: 'feats' })}
+                      >
+                        <Star size={10} />
+                      </button>
+                    ) : null
+                  }
+                  blockKey="feats"
+                  char={char}
+                  derived={derived}
+                  editable={editable}
+                  spellIndex={spellIndex}
+                  updateChar={updateChar}
+                  onOpenModal={onOpenModal}
+                  onRoll={onRoll}
+                />
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

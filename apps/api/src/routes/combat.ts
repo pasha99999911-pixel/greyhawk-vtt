@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   canViewItem,
   DiceRollRequestSchema,
+  type CombatLogEntry,
   type CombatStateDto,
   type DiceLogEntry
 } from '@greyhawk/shared';
@@ -12,12 +13,52 @@ import { combatEncounters } from '../db/schema.js';
 import { requireDm } from '../plugins/auth-guard.js';
 import { MAX_DICE_LOG_ENTRIES } from '../plugins/realtime.js';
 
+const MAX_COMBAT_LOG_ENTRIES = 500;
+const COMBAT_LOG_ROW_ID = 'combat_log';
+
 const PatchCombatSchema = z.object({
   round: z.number().int().min(1).max(9999).optional(),
   activeTurnIdx: z.number().int().min(0).max(9999).optional(),
   combatants: z.array(z.record(z.unknown())).optional(),
-  diceLog: z.array(z.record(z.unknown())).max(MAX_DICE_LOG_ENTRIES).optional()
+  diceLog: z.array(z.record(z.unknown())).max(MAX_DICE_LOG_ENTRIES).optional(),
+  combatLog: z.array(z.record(z.unknown())).max(MAX_COMBAT_LOG_ENTRIES).optional()
 });
+
+async function ensureCombatLogRow(): Promise<CombatLogEntry[]> {
+  const [existing] = await db
+    .select()
+    .from(combatEncounters)
+    .where(eq(combatEncounters.id, COMBAT_LOG_ROW_ID))
+    .limit(1);
+  if (existing) {
+    return Array.isArray(existing.combatants) ? (existing.combatants as CombatLogEntry[]) : [];
+  }
+
+  await db
+    .insert(combatEncounters)
+    .values({
+      id: COMBAT_LOG_ROW_ID,
+      round: 1,
+      activeTurnIdx: 0,
+      combatants: [],
+      diceLog: []
+    })
+    .onConflictDoNothing();
+  return [];
+}
+
+async function saveCombatLogEntries(entries: unknown[]): Promise<CombatLogEntry[]> {
+  const trimmed = entries.slice(0, MAX_COMBAT_LOG_ENTRIES) as CombatLogEntry[];
+  await ensureCombatLogRow();
+  await db
+    .update(combatEncounters)
+    .set({
+      combatants: trimmed,
+      updatedAt: new Date()
+    })
+    .where(eq(combatEncounters.id, COMBAT_LOG_ROW_ID));
+  return trimmed;
+}
 
 async function ensureCombatRow() {
   const [existing] = await db
@@ -43,7 +84,8 @@ async function ensureCombatRow() {
 function toCombatDto(
   row: typeof combatEncounters.$inferSelect,
   viewer: Parameters<typeof canViewItem>[1],
-  isDm: boolean
+  isDm: boolean,
+  combatLog: CombatLogEntry[] = []
 ): CombatStateDto {
   const rawCombatants = Array.isArray(row.combatants) ? row.combatants : [];
   const rawDiceLog = Array.isArray(row.diceLog) ? (row.diceLog as DiceLogEntry[]) : [];
@@ -55,6 +97,7 @@ function toCombatDto(
       activeTurnIdx: row.activeTurnIdx,
       combatants: rawCombatants,
       diceLog: rawDiceLog,
+      combatLog,
       updatedAt: row.updatedAt.toISOString()
     };
   }
@@ -81,15 +124,16 @@ function toCombatDto(
     activeTurnIdx: row.activeTurnIdx,
     combatants,
     diceLog,
+    combatLog,
     updatedAt: row.updatedAt.toISOString()
   };
 }
 
 export const combatRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/api/combat', async (request) => {
-    const row = await ensureCombatRow();
+    const [row, combatLog] = await Promise.all([ensureCombatRow(), ensureCombatLogRow()]);
     return {
-      combat: toCombatDto(row, request.auth.account, request.auth.isDm)
+      combat: toCombatDto(row, request.auth.account, request.auth.isDm, combatLog)
     };
   });
 
@@ -114,6 +158,9 @@ export const combatRoutes: FastifyPluginAsync = async (fastify) => {
       .where(eq(combatEncounters.id, 'active'))
       .returning();
 
+    const nextCombatLog =
+      body.combatLog !== undefined ? await saveCombatLogEntries(body.combatLog) : await ensureCombatLogRow();
+
     fastify.realtime?.emitPublic('combat:updated', {
       round: updated.round,
       activeTurnIdx: updated.activeTurnIdx,
@@ -122,7 +169,7 @@ export const combatRoutes: FastifyPluginAsync = async (fastify) => {
 
     return {
       ok: true,
-      combat: toCombatDto(updated, request.auth.account, true)
+      combat: toCombatDto(updated, request.auth.account, true, nextCombatLog)
     };
   });
 

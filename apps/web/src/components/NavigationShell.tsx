@@ -4,9 +4,12 @@ import {
   Compass,
   Crown,
   Eye,
+  Heart,
   LogIn,
   Menu,
   Moon,
+  Search,
+  Shield,
   Sun,
   UserCheck,
   UserRound,
@@ -28,6 +31,8 @@ export function NavigationShell({ children }: NavigationShellProps) {
   const activeTab = useUiStore((s) => s.activeTab);
   const setActiveTab = useUiStore((s) => s.setActiveTab);
   const setLoginModalOpen = useUiStore((s) => s.setLoginModalOpen);
+  const setGlobalSearchOpen = useUiStore((s) => s.setGlobalSearchOpen);
+  const setDmScreenOpen = useUiStore((s) => s.setDmScreenOpen);
 
   const {
     isDm,
@@ -94,11 +99,45 @@ export function NavigationShell({ children }: NavigationShellProps) {
           <button
             type="button"
             className="ttg-rail-btn"
-            data-tooltip={theme === 'cyberpunk' ? 'Тема: Пергамент' : 'Тема: Киберпанк'}
+            data-tooltip="Быстрый поиск (Ctrl+K)"
+            onClick={() => setGlobalSearchOpen(true)}
+            aria-label="Быстрый поиск"
+          >
+            <Search size={19} />
+          </button>
+
+          {isDm && (
+            <button
+              type="button"
+              className="ttg-rail-btn"
+              data-tooltip="Ширма Мастера"
+              onClick={() => setDmScreenOpen(true)}
+              aria-label="Ширма Мастера"
+            >
+              <Shield size={19} />
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="ttg-rail-btn"
+            data-tooltip={
+              theme === 'cyberpunk'
+                ? 'Тема: Пергамент'
+                : theme === 'parchment'
+                  ? 'Тема: Май Литл Пони'
+                  : 'Тема: Киберпанк'
+            }
             onClick={toggleTheme}
             aria-label="Переключить тему"
           >
-            {theme === 'cyberpunk' ? <Sun size={19} /> : <Moon size={19} />}
+            {theme === 'cyberpunk' ? (
+              <Sun size={19} />
+            ) : theme === 'parchment' ? (
+              <Heart size={19} />
+            ) : (
+              <Moon size={19} />
+            )}
           </button>
 
           <button
@@ -134,10 +173,34 @@ export function NavigationShell({ children }: NavigationShellProps) {
           <button
             type="button"
             className="btn-icon"
+            onClick={() => setGlobalSearchOpen(true)}
+            aria-label="Поиск"
+          >
+            <Search size={18} />
+          </button>
+          {isDm && (
+            <button
+              type="button"
+              className="btn-icon"
+              onClick={() => setDmScreenOpen(true)}
+              aria-label="Ширма Мастера"
+            >
+              <Shield size={18} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn-icon"
             onClick={toggleTheme}
             aria-label="Сменить тему"
           >
-            {theme === 'cyberpunk' ? <Sun size={18} /> : <Moon size={18} />}
+            {theme === 'cyberpunk' ? (
+              <Sun size={18} />
+            ) : theme === 'parchment' ? (
+              <Heart size={18} />
+            ) : (
+              <Moon size={18} />
+            )}
           </button>
           <button
             type="button"
@@ -208,6 +271,32 @@ export function NavigationShell({ children }: NavigationShellProps) {
               className="mobile-drawer-item"
               onClick={() => {
                 setDrawerOpen(false);
+                setGlobalSearchOpen(true);
+              }}
+            >
+              <Search size={18} />
+              Быстрый поиск (Ctrl+K)
+            </button>
+
+            {isDm && (
+              <button
+                type="button"
+                className="mobile-drawer-item"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  setDmScreenOpen(true);
+                }}
+              >
+                <Shield size={18} />
+                Ширма Мастера
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="mobile-drawer-item"
+              onClick={() => {
+                setDrawerOpen(false);
                 setLoginModalOpen(true);
               }}
             >
@@ -238,6 +327,15 @@ export function NavigationShell({ children }: NavigationShellProps) {
       )}
 
       <main className="app-main">{children}</main>
+
+      {theme === 'pony' && (
+        <img
+          src="/themes/pony/pony_mascot.jpg"
+          alt=""
+          aria-hidden="true"
+          className="pony-corner-mascot"
+        />
+      )}
     </div>
   );
 }

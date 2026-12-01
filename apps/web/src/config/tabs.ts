@@ -1,5 +1,6 @@
 import type { AppTab } from '@greyhawk/shared';
 import {
+  BookMarked,
   BookOpen,
   Calendar,
   Compass,
@@ -28,6 +29,13 @@ export const APP_TABS: TabDefinition[] = [
     shortTitle: 'Бой',
     description: 'Инициатива, ХП, состояния, орды и синхронный ход боя для Мастера.',
     icon: Swords
+  },
+  {
+    id: 'plot',
+    title: 'Сюжет и Сессии',
+    shortTitle: 'Сюжет',
+    description: 'Планировщик сессий, сцен, улик, энкаунтеров и квестовых веток Мастера.',
+    icon: BookMarked
   },
   {
     id: 'map',

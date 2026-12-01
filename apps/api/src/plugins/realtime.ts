@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import { rollDiceExpression, type DiceLogEntry } from '@greyhawk/shared';
 import { db } from '../db/index.js';
 import { accounts, combatEncounters, sessions } from '../db/schema.js';
-import { env } from '../env.js';
+import { env, isAllowedOrigin } from '../env.js';
 import {
   hashSessionToken,
   SESSION_COOKIE_NAME,
@@ -94,7 +94,9 @@ export function registerRealtime(fastify: FastifyInstance): RealtimeHandle {
   const io = new SocketIOServer(fastify.server, {
     path: '/socket.io',
     cors: {
-      origin: env.CLIENT_ORIGIN,
+      origin: (origin, callback) => {
+        callback(null, isAllowedOrigin(origin));
+      },
       credentials: true
     }
   });

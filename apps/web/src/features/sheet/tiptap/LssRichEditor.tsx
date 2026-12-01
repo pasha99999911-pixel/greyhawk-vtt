@@ -15,23 +15,61 @@ import Underline from '@tiptap/extension-underline';
 import {
   EditorContent,
   Node,
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
   mergeAttributes,
   useEditor,
   type Editor,
-  type Extensions
+  type Extensions,
+  type NodeViewProps
 } from '@tiptap/react';
+import { Trash2 } from 'lucide-react';
 import StarterKit from '@tiptap/starter-kit';
 import { useSpellIndex } from '../../../hooks/useSpellIndex';
 import { rollDiceViaApi } from '../../../lib/compendiumApi';
 import type { SpellIndex } from '../../../lib/formatters';
 import { useUiStore } from '../../../stores/uiStore';
 import { FormulaNode } from './FormulaNode';
-import { LssEditorContext, type LssEditorRuntimeContextValue } from './LssEditorContext';
+import {
+  LssEditorContext,
+  useLssEditorContext,
+  type LssEditorRuntimeContextValue
+} from './LssEditorContext';
 import { LSS_DECORATIONS_KEY, LssAutoDecorations } from './lssDecorations';
 import { ResourceNode } from './ResourceNode';
 import { RollerNode } from './RollerNode';
 import { SpoilerContentNode, SpoilerNode, SpoilerSummaryNode } from './SpoilerNode';
 import '../../../styles/lss-editor.css';
+
+function DividerNodeView({ deleteNode }: NodeViewProps) {
+  const { readOnly } = useLssEditorContext();
+
+  return (
+    <NodeViewWrapper as="div" className="lss-divider-wrap" data-type="divider">
+      <hr className="lss-divider" />
+      {!readOnly && (
+        <button
+          type="button"
+          className="lss-divider-delete"
+          contentEditable={false}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            deleteNode();
+          }}
+          aria-label="Удалить разделитель"
+          title="Удалить разделитель"
+        >
+          <Trash2 size={12} />
+        </button>
+      )}
+    </NodeViewWrapper>
+  );
+}
 
 /**
  * Long Story Short v2 uses `{ type: 'divider' }` for horizontal rules alongside `horizontalRule`.
@@ -58,6 +96,39 @@ export const DividerNode = Node.create({
         HTMLAttributes
       )
     ];
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(DividerNodeView);
+  },
+
+  addKeyboardShortcuts() {
+    return {
+      Backspace: ({ editor }) => {
+        const { selection } = editor.state;
+        const { $from } = selection;
+        if (selection.empty && $from.parentOffset === 0) {
+          const prev = $from.nodeBefore;
+          if (prev && prev.type.name === 'divider') {
+            const from = $from.pos - prev.nodeSize;
+            editor.view.dispatch(editor.state.tr.delete(from, $from.pos));
+            return true;
+          }
+          const parentPos = $from.before();
+          if (parentPos > 0) {
+            const resolved = editor.state.doc.resolve(parentPos);
+            const nodeBeforeBlock = resolved.nodeBefore;
+            if (nodeBeforeBlock && nodeBeforeBlock.type.name === 'divider') {
+              editor.view.dispatch(
+                editor.state.tr.delete(parentPos - nodeBeforeBlock.nodeSize, parentPos)
+              );
+              return true;
+            }
+          }
+        }
+        return false;
+      }
+    };
   }
 });
 

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './App';
 import './styles/tokens.css';
 import './styles/layout.css';
+import './styles/class-detail.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {

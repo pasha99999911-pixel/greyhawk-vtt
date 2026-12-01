@@ -7,10 +7,10 @@ import {
   mergeAttributes,
   type NodeViewProps
 } from '@tiptap/react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
 import { useLssEditorContext } from './LssEditorContext';
 
-function SpoilerNodeView({ node }: NodeViewProps) {
+function SpoilerNodeView({ node, deleteNode }: NodeViewProps) {
   const { readOnly } = useLssEditorContext();
   const [isOpen, setIsOpen] = useState<boolean>(() => Boolean(node.attrs.open));
 
@@ -18,6 +18,12 @@ function SpoilerNodeView({ node }: NodeViewProps) {
     event.preventDefault();
     event.stopPropagation();
     setIsOpen((prev) => !prev);
+  };
+
+  const handleDelete = (event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    deleteNode();
   };
 
   const preventFocusLoss = (event: MouseEvent) => {
@@ -52,6 +58,19 @@ function SpoilerNodeView({ node }: NodeViewProps) {
       >
         {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
       </button>
+      {!readOnly && (
+        <button
+          type="button"
+          className="lss-spoiler-delete"
+          contentEditable={false}
+          onMouseDown={preventFocusLoss}
+          onClick={handleDelete}
+          aria-label="Удалить спойлер"
+          title="Удалить спойлер"
+        >
+          <Trash2 size={13} />
+        </button>
+      )}
       <NodeViewContent className="lss-spoiler-inner" />
     </NodeViewWrapper>
   );
@@ -145,5 +164,32 @@ export const SpoilerNode = Node.create({
 
   addNodeView() {
     return ReactNodeViewRenderer(SpoilerNodeView);
+  },
+
+  addKeyboardShortcuts() {
+    return {
+      Backspace: ({ editor }) => {
+        const { selection } = editor.state;
+        if (!selection.empty) return false;
+        const { $from } = selection;
+        if ($from.parent.type.name !== 'spoilerSummary' || $from.parentOffset !== 0) {
+          return false;
+        }
+        if ($from.parent.textContent.length > 0) {
+          return false;
+        }
+        for (let depth = $from.depth; depth > 0; depth -= 1) {
+          const ancestor = $from.node(depth);
+          if (ancestor.type.name === 'spoiler') {
+            const pos = $from.before(depth);
+            const end = pos + ancestor.nodeSize;
+            const tr = editor.state.tr.delete(pos, end);
+            editor.view.dispatch(tr);
+            return true;
+          }
+        }
+        return false;
+      }
+    };
   }
 });

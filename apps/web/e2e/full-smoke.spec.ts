@@ -543,8 +543,17 @@ test.describe('Phase 5 Full E2E Smoke Suite', () => {
       expect(p1Box!.height).toBeGreaterThanOrEqual(1118);
       expect(p1Box!.height).toBeLessThanOrEqual(1127);
 
-      // Verify 4-page PDF without spell cards
+      // Verify 4-page PDF without spell cards AND ensure A4 print layout keeps multi-column desktop grid (not mobile 1-col)
       await playerPage.emulateMedia({ media: 'print' });
+      const printGridCols = await playerPage.evaluate(() => {
+        const body = document.querySelector('.lss-p1-body');
+        const banner = document.querySelector('.lss-p1-banner');
+        const bodyCols = body ? getComputedStyle(body).gridTemplateColumns.trim().split(/\s+/).length : 0;
+        const bannerCols = banner ? getComputedStyle(banner).gridTemplateColumns.trim().split(/\s+/).length : 0;
+        return { bodyCols, bannerCols };
+      });
+      expect(printGridCols.bodyCols).toBeGreaterThanOrEqual(2);
+      expect(printGridCols.bannerCols).toBeGreaterThanOrEqual(2);
       const pdf4 = await playerPage.pdf({ format: 'A4', printBackground: true });
       expect(countPdfPages(pdf4)).toBe(4);
 

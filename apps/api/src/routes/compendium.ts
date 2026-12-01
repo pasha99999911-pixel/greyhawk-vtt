@@ -5,13 +5,21 @@ import { z } from 'zod';
 import {
   AccessRuleSchema,
   canViewItem,
+  isStructuredClassData,
   normalizeAccess,
+  type CompendiumCategory,
+  type CompendiumEntryDto,
   type FeatDto,
   type MonsterDto,
   type SpellDto
 } from '@greyhawk/shared';
 import { db } from '../db/index.js';
-import { compendiumFeats, compendiumMonsters, compendiumSpells } from '../db/schema.js';
+import {
+  compendiumEntries,
+  compendiumFeats,
+  compendiumMonsters,
+  compendiumSpells
+} from '../db/schema.js';
 import { requireDm } from '../plugins/auth-guard.js';
 
 const MonstersQuerySchema = z.object({
@@ -108,6 +116,43 @@ const PatchFeatSchema = z.object({
   data: z.record(z.unknown()).optional()
 });
 
+const CompendiumCategoryEnum = z.enum(['race', 'class', 'background', 'equipment']);
+
+const EntriesQuerySchema = z.object({
+  category: CompendiumCategoryEnum,
+  q: z.string().trim().optional(),
+  groupName: z.string().trim().optional(),
+  sourceGroup: z.string().trim().optional(),
+  sourceKind: z.enum(['official', 'laserllama']).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(100),
+  offset: z.coerce.number().int().min(0).default(0)
+});
+
+const CreateEntrySchema = z.object({
+  slug: z.string().trim().min(1).max(160).optional(),
+  category: CompendiumCategoryEnum,
+  name: z.string().trim().min(1).max(200),
+  nameEn: z.string().trim().max(200).default(''),
+  groupName: z.string().trim().max(160).default(''),
+  subtitle: z.string().trim().max(300).default(''),
+  sourceGroup: z.string().trim().max(80).default('Greyhawk Rebooted'),
+  homebrew: z.boolean().default(true),
+  access: AccessRuleSchema.optional(),
+  data: z.record(z.unknown()).default({})
+});
+
+const PatchEntrySchema = z.object({
+  name: z.string().trim().min(1).max(200).optional(),
+  nameEn: z.string().trim().max(200).optional(),
+  groupName: z.string().trim().max(160).optional(),
+  subtitle: z.string().trim().max(300).optional(),
+  sourceGroup: z.string().trim().max(80).optional(),
+  homebrew: z.boolean().optional(),
+  isDeleted: z.boolean().optional(),
+  access: AccessRuleSchema.optional(),
+  data: z.record(z.unknown()).optional()
+});
+
 const MONSTER_TYPE_ALIASES: Record<string, string[]> = {
   aberration: ['aberration', 'аберрация'],
   beast: ['beast', 'зверь'],
@@ -178,6 +223,23 @@ function toFeatDto(row: typeof compendiumFeats.$inferSelect): FeatDto {
     homebrew: row.homebrew,
     isCustom: row.isCustom,
     isOverridden: row.isOverridden,
+    isDeleted: row.isDeleted,
+    access: normalizeAccess(row.access),
+    data: (row.data && typeof row.data === 'object' ? row.data : {}) as Record<string, unknown>,
+    updatedAt: row.updatedAt.toISOString()
+  };
+}
+
+function toCompendiumEntryDto(row: typeof compendiumEntries.$inferSelect): CompendiumEntryDto {
+  return {
+    slug: row.slug,
+    category: row.category as CompendiumCategory,
+    name: row.name,
+    nameEn: row.nameEn,
+    groupName: row.groupName,
+    subtitle: row.subtitle,
+    sourceGroup: row.sourceGroup,
+    homebrew: row.homebrew,
     isDeleted: row.isDeleted,
     access: normalizeAccess(row.access),
     data: (row.data && typeof row.data === 'object' ? row.data : {}) as Record<string, unknown>,
@@ -651,6 +713,198 @@ export const compendiumRoutes: FastifyPluginAsync = async (fastify) => {
       fastify.realtime?.emitPublic('compendium:updated', { kind: 'feats', action: 'delete', slug: updated.slug });
     } else {
       fastify.realtime?.emitDm('compendium:updated', { kind: 'feats', action: 'delete', slug: updated.slug });
+    }
+    return { ok: true, slug: updated.slug };
+  });
+
+  // ---------------- RACES / CLASSES / BACKGROUNDS / EQUIPMENT ----------------
+  fastify.get('/api/compendium/entries', async (request, reply) => {
+    const parsed = EntriesQuerySchema.safeParse(request.query);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'Некорректные параметры запроса entries' });
+    }
+    const { category, q, groupName, sourceGroup, sourceKind, limit, offset } = parsed.data;
+
+    const baseRows = await db
+      .select()
+      .from(compendiumEntries)
+      .where(and(eq(compendiumEntries.category, category), eq(compendiumEntries.isDeleted, false)))
+      .orderBy(asc(compendiumEntries.groupName), asc(compendiumEntries.name));
+
+    const visibleAll = baseRows.filter((row) =>
+      canViewItem({ access: row.access }, request.auth.account, request.auth.isDm)
+    );
+
+    const groups = Array.from(new Set(visibleAll.map((r) => r.groupName).filter(Boolean)));
+
+    const normQ = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
+    const qNorm = q ? normQ(q) : '';
+    const filtered = visibleAll.filter((row) => {
+      if (groupName && row.groupName !== groupName) return false;
+      if (sourceGroup && row.sourceGroup !== sourceGroup) return false;
+      if (sourceKind === 'official') {
+        if (row.groupName !== 'Официальные классы') return false;
+      } else if (sourceKind === 'laserllama') {
+        const isLl =
+          row.groupName === 'Классы Laserllama' ||
+          (isStructuredClassData(row.data) && row.data.isLaserllama);
+        if (!isLl) return false;
+      }
+      if (qNorm) {
+        const matchMeta =
+          normQ(row.name).includes(qNorm) ||
+          normQ(row.nameEn).includes(qNorm) ||
+          normQ(row.subtitle).includes(qNorm) ||
+          normQ(row.groupName).includes(qNorm);
+        if (matchMeta) return true;
+
+        if (category === 'class' && isStructuredClassData(row.data)) {
+          const matchBaseFeat = row.data.features.some((f) => normQ(f.name).includes(qNorm));
+          if (matchBaseFeat) return true;
+          const matchSub = (row.data.subclasses ?? []).some(
+            (sub) =>
+              normQ(sub.name).includes(qNorm) ||
+              (sub.features ?? []).some((sf) => normQ(sf.name).includes(qNorm))
+          );
+          if (matchSub) return true;
+        }
+        return false;
+      }
+      return true;
+    });
+
+    if (category === 'class') {
+      const rankRow = (r: typeof visibleAll[number]) =>
+        r.groupName === 'Официальные классы'
+          ? 0
+          : r.groupName === 'Классы Laserllama'
+            ? 1
+            : 2;
+      filtered.sort(
+        (a, b) => rankRow(a) - rankRow(b) || a.name.localeCompare(b.name, 'ru')
+      );
+    }
+
+    const paged = filtered.slice(offset, offset + limit).map(toCompendiumEntryDto);
+    return {
+      items: paged,
+      total: filtered.length,
+      limit,
+      offset,
+      groups
+    };
+  });
+
+  fastify.get('/api/compendium/entries/:slug', async (request, reply) => {
+    const { slug } = request.params as { slug: string };
+    const [row] = await db.select().from(compendiumEntries).where(eq(compendiumEntries.slug, slug)).limit(1);
+    if (!row || (row.isDeleted && !request.auth.isDm)) {
+      return reply.code(404).send({ error: 'Запись справочника не найдена' });
+    }
+    if (!canViewItem({ access: row.access }, request.auth.account, request.auth.isDm)) {
+      return reply.code(404).send({ error: 'Запись справочника не найдена' });
+    }
+    return { item: toCompendiumEntryDto(row) };
+  });
+
+  fastify.post('/api/compendium/entries', async (request, reply) => {
+    if (!requireDm(request, reply)) return;
+    const parsed = CreateEntrySchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.issues[0]?.message || 'Некорректные данные записи' });
+    }
+
+    const body = parsed.data;
+    const slug = body.slug || makeSlug(body.category.slice(0, 3), body.name);
+    const [dup] = await db.select({ slug: compendiumEntries.slug }).from(compendiumEntries).where(eq(compendiumEntries.slug, slug)).limit(1);
+    if (dup) {
+      return reply.code(409).send({ error: 'Запись с таким slug уже существует' });
+    }
+
+    const access = normalizeAccess(body.access);
+    const [created] = await db
+      .insert(compendiumEntries)
+      .values({
+        slug,
+        category: body.category,
+        name: body.name,
+        nameEn: body.nameEn,
+        groupName: body.groupName,
+        subtitle: body.subtitle,
+        sourceGroup: body.sourceGroup,
+        homebrew: body.homebrew,
+        isDeleted: false,
+        access,
+        data: body.data
+      })
+      .returning();
+
+    if (access.mode === 'all') {
+      fastify.realtime?.emitPublic('compendium:updated', { kind: body.category, action: 'create', slug: created.slug });
+    } else {
+      fastify.realtime?.emitDm('compendium:updated', { kind: body.category, action: 'create', slug: created.slug });
+    }
+    return reply.code(201).send({ ok: true, item: toCompendiumEntryDto(created) });
+  });
+
+  fastify.patch('/api/compendium/entries/:slug', async (request, reply) => {
+    if (!requireDm(request, reply)) return;
+    const { slug } = request.params as { slug: string };
+    const parsed = PatchEntrySchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.issues[0]?.message || 'Некорректные данные обновления' });
+    }
+
+    const [prev] = await db.select().from(compendiumEntries).where(eq(compendiumEntries.slug, slug)).limit(1);
+    if (!prev) {
+      return reply.code(404).send({ error: 'Запись справочника не найдена' });
+    }
+
+    const body = parsed.data;
+    const nextAccess = body.access !== undefined ? normalizeAccess(body.access) : normalizeAccess(prev.access);
+    const prevData = (prev.data && typeof prev.data === 'object' ? prev.data : {}) as Record<string, unknown>;
+    const [updated] = await db
+      .update(compendiumEntries)
+      .set({
+        name: body.name ?? prev.name,
+        nameEn: body.nameEn ?? prev.nameEn,
+        groupName: body.groupName ?? prev.groupName,
+        subtitle: body.subtitle ?? prev.subtitle,
+        sourceGroup: body.sourceGroup ?? prev.sourceGroup,
+        homebrew: body.homebrew ?? prev.homebrew,
+        isDeleted: body.isDeleted ?? prev.isDeleted,
+        access: nextAccess,
+        data: body.data !== undefined ? { ...prevData, ...body.data } : prevData,
+        updatedAt: new Date()
+      })
+      .where(eq(compendiumEntries.slug, slug))
+      .returning();
+
+    if (nextAccess.mode === 'all') {
+      fastify.realtime?.emitPublic('compendium:updated', { kind: updated.category, action: 'update', slug: updated.slug });
+    } else {
+      fastify.realtime?.emitDm('compendium:updated', { kind: updated.category, action: 'update', slug: updated.slug });
+    }
+    return { ok: true, item: toCompendiumEntryDto(updated) };
+  });
+
+  fastify.delete('/api/compendium/entries/:slug', async (request, reply) => {
+    if (!requireDm(request, reply)) return;
+    const { slug } = request.params as { slug: string };
+    const [updated] = await db
+      .update(compendiumEntries)
+      .set({ isDeleted: true, updatedAt: new Date() })
+      .where(eq(compendiumEntries.slug, slug))
+      .returning({ slug: compendiumEntries.slug, category: compendiumEntries.category, access: compendiumEntries.access });
+
+    if (!updated) {
+      return reply.code(404).send({ error: 'Запись справочника не найдена' });
+    }
+
+    if (normalizeAccess(updated.access).mode === 'all') {
+      fastify.realtime?.emitPublic('compendium:updated', { kind: updated.category, action: 'delete', slug: updated.slug });
+    } else {
+      fastify.realtime?.emitDm('compendium:updated', { kind: updated.category, action: 'delete', slug: updated.slug });
     }
     return { ok: true, slug: updated.slug };
   });

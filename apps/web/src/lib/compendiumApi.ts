@@ -1,4 +1,4 @@
-import type { DiceLogEntry, FeatDto, MonsterDto, SpellDto } from '@greyhawk/shared';
+import type { CompendiumEntryDto, DiceLogEntry, FeatDto, MonsterDto, SpellDto } from '@greyhawk/shared';
 import { apiFetch } from './api';
 
 export interface MonstersListResponse {
@@ -21,6 +21,14 @@ export interface FeatsListResponse {
   total: number;
   limit: number;
   offset: number;
+}
+
+export interface CompendiumEntriesListResponse {
+  items: CompendiumEntryDto[];
+  total: number;
+  limit: number;
+  offset: number;
+  groups: string[];
 }
 
 export async function rollDiceViaApi(formula: string, label?: string, secret = false): Promise<DiceLogEntry> {

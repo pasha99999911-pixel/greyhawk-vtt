@@ -1,12 +1,12 @@
-import { mkdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
-import { env } from './env.js';
+import { env, isAllowedOrigin } from './env.js';
 import { registerAuthGuard } from './plugins/auth-guard.js';
 import { registerRealtime } from './plugins/realtime.js';
 import { authRoutes } from './routes/auth.js';
@@ -19,12 +19,17 @@ import { partyRoutes } from './routes/party.js';
 import { uploadsRoutes } from './routes/uploads.js';
 import { sheetsRoutes } from './routes/sheets.js';
 import { combatRoutes } from './routes/combat.js';
+import { plotRoutes } from './routes/plot.js';
+import { searchRoutes } from './routes/search.js';
 
 export async function buildServer() {
-  const fastify = Fastify({ logger: process.env.NODE_ENV !== 'test' });
+  const fastify = Fastify({
+    logger: process.env.NODE_ENV !== 'test',
+    trustProxy: true
+  });
 
   await fastify.register(cors, {
-    origin: env.CLIENT_ORIGIN,
+    origin: (origin, cb) => cb(null, isAllowedOrigin(origin)),
     credentials: true
   });
   await fastify.register(cookie, {
@@ -60,6 +65,43 @@ export async function buildServer() {
   await fastify.register(uploadsRoutes);
   await fastify.register(sheetsRoutes);
   await fastify.register(combatRoutes);
+  await fastify.register(plotRoutes);
+  await fastify.register(searchRoutes);
+
+  // Single-port production serving for built frontend (used for Cloudflare Tunnel / standalone run)
+  const hereDir = dirname(fileURLToPath(import.meta.url));
+  const webDistDir = resolve(hereDir, '../../web/dist');
+  const shouldServeWeb =
+    (process.env.SERVE_WEB === 'true' || process.env.NODE_ENV === 'production') &&
+    existsSync(resolve(webDistDir, 'index.html'));
+
+  if (shouldServeWeb) {
+    await fastify.register(fastifyStatic, {
+      root: webDistDir,
+      prefix: '/',
+      wildcard: false,
+      setHeaders: (res, filePath) => {
+        if (
+          filePath.includes('map_tiles') ||
+          filePath.includes('textures') ||
+          filePath.includes('assets')
+        ) {
+          res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+        }
+      }
+    });
+
+    fastify.setNotFoundHandler((request, reply) => {
+      if (
+        request.url.startsWith('/api/') ||
+        request.url.startsWith('/uploads/') ||
+        request.url.startsWith('/socket.io/')
+      ) {
+        return reply.code(404).send({ error: 'Не найдено' });
+      }
+      return reply.sendFile('index.html', webDistDir);
+    });
+  }
 
   return fastify;
 }

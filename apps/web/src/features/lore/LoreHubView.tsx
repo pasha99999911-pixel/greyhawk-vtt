@@ -5,8 +5,10 @@ import {
   ArrowLeft,
   BookOpen,
   Compass,
+  Copy,
   Crown,
   Edit3,
+  FileJson,
   Folder,
   FolderPlus,
   Link2,
@@ -27,7 +29,7 @@ import { rollDiceViaApi } from '../../lib/compendiumApi';
 import { FormattedDiceText } from '../../lib/formatters';
 import { useUiStore } from '../../stores/uiStore';
 import { AccessPicker } from '../auth/AccessPicker';
-import { TharizdunGlitchCard } from './TharizdunGlitchCard';
+import { TharizdunGlitchCard, TharizdunListTitle } from './TharizdunGlitchCard';
 
 type LoreSection = 'hub' | 'deities' | 'locations' | 'characters' | 'lore';
 
@@ -47,6 +49,167 @@ const KIND_LABELS_RU: Record<LoreEntryDto['kind'], string> = {
   character: 'Персонаж',
   lore: 'Статья'
 };
+
+const AI_SHOP_EXAMPLE_JSON = JSON.stringify(
+  {
+    kind: 'location',
+    name: 'Лавка «Серебряный Котёл»',
+    subtitle: 'Торговый квартал • Алхимия и редкости',
+    description:
+      'Уютная алхимическая лавка с запахом шалфея и серы. Хозяин — старый гном [[Беррик]].',
+    dmNotes: 'Под прилавком спрятан тайник с редкими ядами.',
+    isShop: true,
+    shopItems: [
+      {
+        name: 'Зелье лечения',
+        price: '50 зм',
+        category: 'Зелья',
+        stock: '6 шт.',
+        note: 'Восстанавливает 2к4+2 хитов'
+      },
+      {
+        name: 'Противоядие',
+        price: '50 зм',
+        category: 'Алхимия',
+        stock: '3 шт.',
+        note: 'Преимущество на спасброски от яда на 1 час'
+      },
+      {
+        name: 'Свиток Огненного шара',
+        price: '350 зм',
+        category: 'Свитки',
+        stock: '1 шт.',
+        note: 'Только для своих',
+        dmOnly: true
+      }
+    ]
+  },
+  null,
+  2
+);
+
+const AI_SHOP_PROMPT_TEMPLATE = `Сгенерируй магазин / локацию для D&D 5e в сеттинге Greyhawk (Оэрт) строго в формате JSON (без лишнего текста, только JSON-объект):
+{
+  "kind": "location",
+  "name": "Название лавки",
+  "subtitle": "Город / район • специализация",
+  "description": "Атмосферное описание для игроков (можно использовать [[Вики-ссылки]] на NPC или места)",
+  "dmNotes": "Секреты для Мастера (скрыто от игроков)",
+  "isShop": true,
+  "shopItems": [
+    {
+      "name": "Название товара",
+      "price": "50 зм",
+      "category": "Зелья / Оружие / Снаряжение",
+      "stock": "3 шт.",
+      "note": "Краткое свойство или эффект",
+      "dmOnly": false
+    }
+  ]
+}
+Можно вернуть один объект {...} или массив объектов [{...}, {...}].`;
+
+function normalizeImportedKind(raw: unknown, fallback: LoreEntryDto['kind']): LoreEntryDto['kind'] {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'deity' || s === 'бог' || s === 'божество') return 'deity';
+  if (s === 'location' || s === 'локация' || s === 'магазин' || s === 'shop' || s === 'лавка') return 'location';
+  if (s === 'character' || s === 'персонаж' || s === 'npc' || s === 'нпс') return 'character';
+  if (s === 'lore' || s === 'статья' || s === 'хроника') return 'lore';
+  return fallback;
+}
+
+function normalizeImportedShopItems(rawItems: unknown): ShopItem[] {
+  if (!Array.isArray(rawItems)) return [];
+  const out: ShopItem[] = [];
+  for (let i = 0; i < rawItems.length; i += 1) {
+    const it = rawItems[i];
+    if (!it || typeof it !== 'object') continue;
+    const o = it as Record<string, unknown>;
+    const name = String(o.name ?? o.title ?? o['название'] ?? '').trim();
+    if (!name) continue;
+    const price = String(o.price ?? o.cost ?? o['цена'] ?? '').trim();
+    const category = String(o.category ?? o.type ?? o['категория'] ?? '').trim();
+    const stock = String(o.stock ?? o.qty ?? o.quantity ?? o['остаток'] ?? o['количество'] ?? '').trim();
+    const note = String(o.note ?? o.desc ?? o.description ?? o['описание'] ?? o['заметка'] ?? '').trim();
+    const dmOnly = Boolean(o.dmOnly ?? o.dm_only ?? o.secret ?? o['скрыто']);
+    out.push({
+      id: typeof o.id === 'string' && o.id.trim() ? o.id.trim() : `item_${Date.now().toString(36)}_${i}`,
+      name,
+      price: price || undefined,
+      category: category || undefined,
+      stock: stock || undefined,
+      note: note || undefined,
+      dmOnly: dmOnly || undefined
+    });
+  }
+  return out;
+}
+
+function parseLoreJsonPayload(
+  rawText: string,
+  fallbackKind: LoreEntryDto['kind'],
+  fallbackFolderId: string | null,
+  defaultAccess: AccessRule
+) {
+  const stripped = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  const parsed = JSON.parse(stripped) as unknown;
+  const rawList = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as Record<string, unknown>).entries)
+      ? ((parsed as Record<string, unknown>).entries as unknown[])
+      : [parsed];
+
+  const payloads = rawList
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object' && !Array.isArray(item)))
+    .map((obj) => {
+      const name = String(obj.name ?? obj.title ?? obj['название'] ?? '').trim();
+      if (!name) {
+        throw new Error('У каждой записи должно быть поле "name" (название).');
+      }
+      const rawMeta =
+        obj.meta && typeof obj.meta === 'object' && !Array.isArray(obj.meta)
+          ? { ...(obj.meta as Record<string, unknown>) }
+          : {};
+      const shopItems = normalizeImportedShopItems(
+        obj.shopItems ?? obj.items ?? obj['товары'] ?? rawMeta.shopItems
+      );
+      const rawKindStr = String(obj.kind ?? obj.type ?? '').toLowerCase();
+      const isShop = Boolean(
+        obj.isShop ?? obj.is_shop ?? rawMeta.isShop ?? (shopItems.length > 0 || rawKindStr === 'shop' || rawKindStr === 'магазин')
+      );
+      const kind = normalizeImportedKind(obj.kind ?? obj.type, isShop ? 'location' : fallbackKind);
+      const mapMarkerId = String(obj.mapMarkerId ?? rawMeta.mapMarkerId ?? '').trim();
+
+      return {
+        kind,
+        folderId: typeof obj.folderId === 'string' ? obj.folderId : fallbackFolderId,
+        name,
+        subtitle: String(obj.subtitle ?? obj['подзаголовок'] ?? '').trim(),
+        pinned: Boolean(obj.pinned),
+        description: String(obj.description ?? obj.desc ?? obj['описание'] ?? '').trim(),
+        dmNotes: String(obj.dmNotes ?? obj.dm_notes ?? obj['заметкиМастера'] ?? '').trim(),
+        access:
+          obj.access && typeof obj.access === 'object'
+            ? (obj.access as AccessRule)
+            : defaultAccess,
+        meta: {
+          ...rawMeta,
+          isShop,
+          shopItems,
+          ...(mapMarkerId ? { mapMarkerId } : {})
+        }
+      };
+    });
+
+  if (payloads.length === 0) {
+    throw new Error('JSON не содержит ни одной записи.');
+  }
+  return payloads;
+}
 
 const RANK_ORDER: Record<string, number> = {
   greater: 1,
@@ -70,7 +233,13 @@ function getDeityRankWeight(entry: LoreEntryDto): number {
 function isTharizdunEntry(entry: LoreEntryDto): boolean {
   const lowId = entry.id.toLowerCase();
   const lowName = entry.name.toLowerCase();
-  return lowId.includes('tharizdun') || lowName.includes('тариздун') || lowName.includes('tharizdun');
+  return (
+    entry.meta?.isTharizdun === true ||
+    entry.meta?.isAnomaly === true ||
+    lowId.includes('tharizdun') ||
+    lowName.includes('тариздун') ||
+    lowName.includes('tharizdun')
+  );
 }
 
 export function LoreHubView() {
@@ -149,6 +318,14 @@ export function LoreHubView() {
   const [fNote, setFNote] = useState('');
   const [fKind, setFKind] = useState<LoreFolderDto['kind']>('lore');
   const [fAccess, setFAccess] = useState<AccessRule>({ mode: 'all', accounts: [] });
+  const [deleteFolderTarget, setDeleteFolderTarget] = useState<LoreFolderDto | null>(null);
+
+  // AI JSON Import Modal
+  const [jsonModalOpen, setJsonModalOpen] = useState(false);
+  const [jsonInput, setJsonInput] = useState('');
+  const [jsonError, setJsonError] = useState('');
+  const [jsonAccess, setJsonAccess] = useState<AccessRule>({ mode: 'all', accounts: [] });
+  const [jsonImporting, setJsonImporting] = useState(false);
 
   const loreQuery = useQuery({
     queryKey: ['lore'],
@@ -350,6 +527,28 @@ export function LoreHubView() {
     onError: (err) => showToast(err instanceof Error ? err.message : 'Ошибка удаления', 'err')
   });
 
+  const collectFolderStats = (rootFolderId: string) => {
+    const folderIds = new Set<string>([rootFolderId]);
+    const queue = [rootFolderId];
+    while (queue.length > 0) {
+      const parentId = queue.shift()!;
+      for (const folder of folders) {
+        if (folder.parentId === parentId && !folderIds.has(folder.id)) {
+          folderIds.add(folder.id);
+          queue.push(folder.id);
+        }
+      }
+    }
+    const subfoldersCount = Math.max(0, folderIds.size - 1);
+    const entriesCount = entries.filter((entry) => entry.folderId && folderIds.has(entry.folderId)).length;
+    return { folderIds, subfoldersCount, entriesCount };
+  };
+
+  const deleteFolderStats = useMemo(
+    () => (deleteFolderTarget ? collectFolderStats(deleteFolderTarget.id) : null),
+    [deleteFolderTarget, folders, entries]
+  );
+
   const createFolderMutation = useMutation({
     mutationFn: () =>
       apiFetch('/api/lore/folders', {
@@ -370,6 +569,33 @@ export function LoreHubView() {
       showToast('Папка создана');
     },
     onError: (err) => showToast(err instanceof Error ? err.message : 'Ошибка создания папки', 'err')
+  });
+
+  const deleteFolderMutation = useMutation({
+    mutationFn: ({ folder, deleteContents }: { folder: LoreFolderDto; deleteContents: boolean }) =>
+      apiFetch<{ ok: boolean; id: string; deletedFoldersCount?: number; deletedEntriesCount?: number }>(
+        `/api/lore/folders/${encodeURIComponent(folder.id)}?deleteContents=${deleteContents ? 'true' : 'false'}`,
+        { method: 'DELETE' }
+      ),
+    onSuccess: (data, variables) => {
+      const stats = collectFolderStats(variables.folder.id);
+      if (currentFolderId && (variables.deleteContents ? stats.folderIds.has(currentFolderId) : currentFolderId === variables.folder.id)) {
+        setCurrentFolderId(variables.folder.parentId ?? null);
+      }
+      if (variables.deleteContents && activeEntry?.folderId && stats.folderIds.has(activeEntry.folderId)) {
+        setSelectedGlobalEntryId(null);
+      }
+      setDeleteFolderTarget(null);
+      void queryClient.invalidateQueries({ queryKey: ['lore'] });
+      if (variables.deleteContents) {
+        const deletedFolders = data.deletedFoldersCount ?? stats.folderIds.size;
+        const deletedEntries = data.deletedEntriesCount ?? stats.entriesCount;
+        showToast(`Папка удалена (папок: ${deletedFolders}, записей: ${deletedEntries})`);
+      } else {
+        showToast('Папка удалена, содержимое перемещено вверх');
+      }
+    },
+    onError: (err) => showToast(err instanceof Error ? err.message : 'Ошибка удаления папки', 'err')
   });
 
   const handleRoll = async (formula: string, label?: string) => {
@@ -469,6 +695,50 @@ export function LoreHubView() {
     setEntryModalOpen(true);
   };
 
+  const openJsonImportModal = () => {
+    setJsonInput('');
+    setJsonError('');
+    setJsonAccess({ mode: 'all', accounts: [] });
+    setJsonModalOpen(true);
+  };
+
+  const handleImportLoreJson = async () => {
+    if (!jsonInput.trim()) return;
+    setJsonError('');
+    setJsonImporting(true);
+    try {
+      const payloads = parseLoreJsonPayload(
+        jsonInput,
+        sectionKind ?? 'location',
+        folderKind ? currentFolderId : null,
+        jsonAccess
+      );
+      let lastCreated: LoreEntryDto | null = null;
+      for (const payload of payloads) {
+        const res = await apiFetch<{ ok: boolean; entry: LoreEntryDto }>('/api/lore/entries', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        lastCreated = res.entry;
+      }
+      await queryClient.invalidateQueries({ queryKey: ['lore'] });
+      setJsonModalOpen(false);
+      setJsonInput('');
+      if (lastCreated) {
+        openEntry(lastCreated);
+      }
+      showToast(
+        payloads.length === 1
+          ? `Импортировано: ${lastCreated?.name ?? 'запись'}`
+          : `Импортировано записей: ${payloads.length}`
+      );
+    } catch (err) {
+      setJsonError(err instanceof Error ? err.message : 'Некорректный JSON');
+    } finally {
+      setJsonImporting(false);
+    }
+  };
+
   const openEditEntryModal = (entry: LoreEntryDto) => {
     setEditingEntry(entry);
     setEKind(entry.kind);
@@ -529,10 +799,16 @@ export function LoreHubView() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
               <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.2rem' }}>Закреплённые материалы и быстрый поиск</h2>
               {isDm && (
-                <button type="button" className="btn btn-primary btn-sm" onClick={openCreateEntryModal}>
-                  <Plus size={15} />
-                  Новая запись
-                </button>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-gold btn-sm" onClick={openJsonImportModal}>
+                    <FileJson size={15} />
+                    Импорт JSON
+                  </button>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={openCreateEntryModal}>
+                    <Plus size={15} />
+                    Новая запись
+                  </button>
+                </div>
               )}
             </div>
 
@@ -566,14 +842,27 @@ export function LoreHubView() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 {currentFolder && (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => setCurrentFolderId(currentFolder.parentId ?? null)}
-                  >
-                    <ArrowLeft size={14} />
-                    {currentFolder.name}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setCurrentFolderId(currentFolder.parentId ?? null)}
+                    >
+                      <ArrowLeft size={14} />
+                      {currentFolder.name}
+                    </button>
+                    {isDm && (
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        title="Удалить текущую папку"
+                        onClick={() => setDeleteFolderTarget(currentFolder)}
+                      >
+                        <Trash2 size={14} />
+                        Удалить папку
+                      </button>
+                    )}
+                  </>
                 )}
                 <span className="form-label">Записей: {filteredEntries.length}</span>
               </div>
@@ -593,6 +882,10 @@ export function LoreHubView() {
                       Папка
                     </button>
                   )}
+                  <button type="button" className="btn btn-gold btn-sm" onClick={openJsonImportModal}>
+                    <FileJson size={15} />
+                    Импорт JSON
+                  </button>
                   <button type="button" className="btn btn-primary btn-sm" onClick={openCreateEntryModal}>
                     <Plus size={15} />
                     Запись
@@ -623,18 +916,48 @@ export function LoreHubView() {
           <div className="split-workspace" data-mobile-view={mobileView}>
             <div className="split-list-column card" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {visibleSubFolders.map((f) => (
-                <button
+                <div
                   key={f.id}
-                  type="button"
                   className="list-item-card"
-                  onClick={() => setCurrentFolderId(f.id)}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: 0 }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Folder size={16} style={{ color: 'var(--text-gold)' }} />
-                    <strong>{f.name}</strong>
-                  </div>
-                  <span className="badge">Папка</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentFolderId(f.id)}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'inherit',
+                      padding: '10px 12px',
+                      cursor: 'pointer',
+                      textAlign: 'left'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                      <Folder size={16} style={{ color: 'var(--text-gold)', flexShrink: 0 }} />
+                      <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</strong>
+                    </div>
+                    <span className="badge">Папка</span>
+                  </button>
+                  {isDm && (
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      title={`Удалить папку «${f.name}»`}
+                      aria-label={`Удалить папку ${f.name}`}
+                      onClick={() => setDeleteFolderTarget(f)}
+                      style={{ marginRight: '8px', padding: '5px 8px', flexShrink: 0 }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
               ))}
 
               {filteredEntries.length === 0 && visibleSubFolders.length === 0 ? (
@@ -660,22 +983,26 @@ export function LoreHubView() {
                       }
                       onClick={() => openEntry(entry)}
                     >
-                      <div style={{ minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontWeight: 700,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                            color: tharizdunItem ? '#fca5a5' : undefined
-                          }}
-                        >
-                          {entry.name}
+                      {tharizdunItem && !isDm ? (
+                        <TharizdunListTitle />
+                      ) : (
+                        <div style={{ minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontWeight: 700,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              color: tharizdunItem ? '#fca5a5' : undefined
+                            }}
+                          >
+                            {entry.name}
+                          </div>
+                          {entry.subtitle && (
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{entry.subtitle}</div>
+                          )}
                         </div>
-                        {entry.subtitle && (
-                          <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{entry.subtitle}</div>
-                        )}
-                      </div>
+                      )}
                       <div style={{ display: 'flex', gap: '4px', flexShrink: 0, alignItems: 'center' }}>
                         {tharizdunItem && <span className="badge badge-dm">333</span>}
                         {tharizdunItem && isDm && !tharizdunVisibleToPlayers && (
@@ -704,9 +1031,11 @@ export function LoreHubView() {
                     <TharizdunGlitchCard
                       visibleToPlayers={tharizdunVisibleToPlayers}
                       isDm={isDm}
+                      poemText={activeEntry.description}
                       onToggleVisibility={(next) => tharizdunToggleMutation.mutate(next)}
                     />
                   )}
+                  {(!isTharizdunEntry(activeEntry) || isDm) && (
                   <article className="statblock-card">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
                     <div>
@@ -749,9 +1078,11 @@ export function LoreHubView() {
                     </div>
                   </div>
 
-                  <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6, fontSize: '0.94rem' }}>
-                    {renderDescriptionWithWikiLinks(activeEntry.description || 'Описание отсутствует.', activeEntry.name)}
-                  </div>
+                  {!isTharizdunEntry(activeEntry) && (
+                    <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6, fontSize: '0.94rem' }}>
+                      {renderDescriptionWithWikiLinks(activeEntry.description || 'Описание отсутствует.', activeEntry.name)}
+                    </div>
+                  )}
 
                   {/* Shop items */}
                   {(Boolean(activeEntry.meta.isShop) || (isDm && activeEntry.kind === 'location')) && (
@@ -938,6 +1269,7 @@ export function LoreHubView() {
                     </section>
                   )}
                 </article>
+                  )}
                 </div>
               )}
             </div>
@@ -1178,6 +1510,184 @@ export function LoreHubView() {
                 onClick={() => createFolderMutation.mutate()}
               >
                 Создать
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AI JSON Import Modal */}
+      {jsonModalOpen && (
+        <div className="modal-overlay" onClick={() => setJsonModalOpen(false)}>
+          <div className="modal-dialog" style={{ width: 'min(680px, 100%)' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2 className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <FileJson size={18} />
+                Импорт Лора / Магазина из JSON (ИИ)
+              </h2>
+              <button type="button" className="btn-icon" onClick={() => setJsonModalOpen(false)} aria-label="Закрыть">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  navigator.clipboard?.writeText(AI_SHOP_PROMPT_TEMPLATE).then(
+                    () => showToast('Промпт для ИИ скопирован в буфер'),
+                    () => showToast('Не удалось скопировать промпт', 'err')
+                  );
+                }}
+              >
+                <Copy size={14} />
+                Скопировать промпт для ИИ (магазин)
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setJsonInput(AI_SHOP_EXAMPLE_JSON);
+                  setJsonError('');
+                }}
+              >
+                <Sparkles size={14} />
+                Вставить пример магазина
+              </button>
+            </div>
+
+            <div className="form-field">
+              <label className="form-label">
+                Вставьте JSON одного объекта {'{ ... }'} или массива {'[ { ... }, ... ]'} (поддерживает товары магазина `shopItems`, `dmOnly` и `[[Вики-ссылки]]`)
+              </label>
+              <textarea
+                className="textarea"
+                rows={11}
+                style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem' }}
+                value={jsonInput}
+                onChange={(e) => {
+                  setJsonInput(e.target.value);
+                  if (jsonError) setJsonError('');
+                }}
+                placeholder={AI_SHOP_EXAMPLE_JSON}
+              />
+            </div>
+
+            {jsonError && (
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: '6px',
+                  border: '1px solid rgba(239, 68, 68, 0.55)',
+                  background: 'rgba(239, 68, 68, 0.12)',
+                  color: '#fca5a5',
+                  fontSize: '0.84rem'
+                }}
+              >
+                Ошибка JSON: {jsonError}
+              </div>
+            )}
+
+            <AccessPicker value={jsonAccess} onChange={setJsonAccess} label="Видимость импортируемых записей" />
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button type="button" className="btn" onClick={() => setJsonModalOpen(false)}>Отмена</button>
+              <button
+                type="button"
+                className="btn btn-gold"
+                disabled={!jsonInput.trim() || jsonImporting}
+                onClick={() => void handleImportLoreJson()}
+              >
+                <FileJson size={15} />
+                {jsonImporting ? 'Импорт...' : 'Импортировать в Лор'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteFolderTarget && deleteFolderStats && (
+        <div className="modal-overlay" onClick={() => !deleteFolderMutation.isPending && setDeleteFolderTarget(null)}>
+          <div className="modal-dialog" style={{ width: 'min(520px, 100%)' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2 className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Trash2 size={18} style={{ color: '#f87171' }} />
+                Удаление папки
+              </h2>
+              <button
+                type="button"
+                className="btn-icon"
+                disabled={deleteFolderMutation.isPending}
+                onClick={() => setDeleteFolderTarget(null)}
+                aria-label="Закрыть"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <p style={{ margin: 0 }}>
+                Папка: <strong>«{deleteFolderTarget.name}»</strong>
+              </p>
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px',
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border-subtle)',
+                  background: 'rgba(255, 255, 255, 0.03)'
+                }}
+              >
+                <span>
+                  Вложенных папок: <strong>{deleteFolderStats.subfoldersCount}</strong>
+                </span>
+                <span>
+                  Записей внутри (включая вложенные папки): <strong>{deleteFolderStats.entriesCount}</strong>
+                </span>
+              </div>
+              {(deleteFolderStats.subfoldersCount > 0 || deleteFolderStats.entriesCount > 0) ? (
+                <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                  Вы можете удалить папку безвозвратно вместе со всем её содержимым или удалить только саму папку и перенести содержимое уровнем выше.
+                </p>
+              ) : (
+                <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                  Папка пуста и будет удалена безвозвратно.
+                </p>
+              )}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '8px' }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={deleteFolderMutation.isPending}
+                onClick={() => setDeleteFolderTarget(null)}
+              >
+                Отмена
+              </button>
+              {(deleteFolderStats.subfoldersCount > 0 || deleteFolderStats.entriesCount > 0) && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={deleteFolderMutation.isPending}
+                  onClick={() => deleteFolderMutation.mutate({ folder: deleteFolderTarget, deleteContents: false })}
+                >
+                  Удалить только папку (перенести записи вверх)
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                disabled={deleteFolderMutation.isPending}
+                onClick={() => deleteFolderMutation.mutate({ folder: deleteFolderTarget, deleteContents: true })}
+              >
+                <Trash2 size={14} />
+                {deleteFolderMutation.isPending
+                  ? 'Удаление...'
+                  : deleteFolderStats.subfoldersCount > 0 || deleteFolderStats.entriesCount > 0
+                    ? 'Удалить папку и всё содержимое'
+                    : 'Удалить папку'}
               </button>
             </div>
           </div>

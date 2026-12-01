@@ -98,6 +98,50 @@
   --font-heading: var(--font-serif);
 }
 
+:root[data-theme="pony"],
+[data-theme="pony"] {
+  --bg-main: #ffe3f2;
+  --bg-card: rgba(255, 245, 251, 0.9);
+  --bg-card-hover: rgba(255, 232, 246, 0.96);
+  --bg-surface: rgba(255, 224, 242, 0.85);
+  --bg-sub-menu: rgba(255, 214, 238, 0.93);
+  --bg-input: rgba(255, 250, 253, 0.96);
+  --bg-gradient: linear-gradient(135deg, #ffe5f4, #f5ddff);
+  --bg-secondary-gradient: linear-gradient(135deg, #ffd9ee, #ecd4ff);
+  --border-color: rgba(219, 39, 119, 0.28);
+  --border-hover: #ec4899;
+  --border-accent: #d946ef;
+  --border-gold: #c026d3;
+  --border-gradient: #f472b6;
+  --text-main: #4a0e36;
+  --text-color: #6b1d4e;
+  --text-muted: #9d4b7c;
+  --text-gold: #c026d3;
+  --text-crimson: #e11d48;
+
+  --primary: #ec4899;
+  --primary-hover: #db2777;
+  --primary-active: #be185d;
+  --primary-disabled: #ec48998c;
+  --primary-select: rgba(236, 72, 153, 0.2);
+
+  --accent-red: #e11d48;
+  --accent-red-hover: #be123c;
+  --accent-gold: #c026d3;
+  --accent-gold-hover: #a21caf;
+  --accent-green: #10b981;
+  --accent-green-hover: #059669;
+  --accent-blue: #a855f7;
+
+  --card-shadow: 0 6px 20px rgba(219, 39, 119, 0.16);
+  --statblock-bg: rgba(255, 246, 252, 0.95);
+  --statblock-border: #ec4899;
+  --statblock-bar: rgba(255, 218, 240, 0.92);
+  --gold: var(--text-gold);
+  --bg-panel: var(--bg-card);
+  --font-heading: var(--font-serif);
+}
+
 /* Custom Scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
@@ -253,4 +297,113 @@ body[data-theme="parchment"] .ttg-sidebar .ttg-rail-btn.active::before {
 body[data-theme="parchment"] .ttg-mobile-topbar .mobile-brand-meta strong,
 body[data-theme="parchment"] .ttg-mobile-topbar .mobile-brand-kicker {
   color: #f6e7cb;
+}
+
+/* My Little Pony Pink Theme Backdrop, Candy Sidebar & Mascot */
+body[data-theme="pony"] {
+  background-color: #ffe3f2;
+}
+
+body[data-theme="pony"]::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-color: #ffe3f2;
+  background-image:
+    linear-gradient(135deg, rgba(255, 227, 242, 0.52) 0%, rgba(243, 216, 255, 0.44) 100%),
+    url('/themes/pony/pony_bg.jpg');
+  background-size: cover, cover;
+  background-position: center center, center center;
+  background-repeat: no-repeat, no-repeat;
+}
+
+[data-theme="pony"] #blackwall-canvas {
+  opacity: 0 !important;
+}
+
+[data-theme="pony"] .blackwall-blur-overlay {
+  background: radial-gradient(circle at 50% 40%, rgba(255, 240, 249, 0.14) 0%, rgba(255, 205, 234, 0.42) 100%);
+  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1.5px);
+}
+
+[data-theme="pony"] .blackwall-vignette {
+  box-shadow: inset 0 0 110px rgba(219, 39, 119, 0.2);
+}
+
+[data-theme="pony"] #blackwall-words-canvas {
+  opacity: 0.4;
+}
+
+body[data-theme="pony"] .ttg-sidebar {
+  background: linear-gradient(180deg, #ff7eb6 0%, #f472b6 52%, #c084fc 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 4px 0 22px rgba(219, 39, 119, 0.26);
+}
+
+body[data-theme="pony"] .ttg-mobile-topbar {
+  background: linear-gradient(90deg, #ff7eb6 0%, #f472b6 55%, #c084fc 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.55);
+}
+
+body[data-theme="pony"] .ttg-sidebar .ttg-rail-btn {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+body[data-theme="pony"] .ttg-sidebar .ttg-rail-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.65);
+}
+
+body[data-theme="pony"] .ttg-sidebar .ttg-rail-btn.active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.34);
+  border-color: #ffffff;
+}
+
+body[data-theme="pony"] .ttg-sidebar .ttg-rail-btn.active::before {
+  background: #fff1f9;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.85);
+}
+
+body[data-theme="pony"] .ttg-mobile-topbar .mobile-brand-meta strong,
+body[data-theme="pony"] .ttg-mobile-topbar .mobile-brand-kicker {
+  color: #ffffff;
+}
+
+[data-theme="pony"] ::-webkit-scrollbar-thumb {
+  background: rgba(236, 72, 153, 0.38);
+}
+
+.pony-corner-mascot {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #f472b6;
+  box-shadow: 0 8px 24px rgba(219, 39, 119, 0.35), 0 0 0 3px rgba(255, 255, 255, 0.78);
+  pointer-events: none;
+  z-index: 40;
+  opacity: 0.94;
+}
+
+@media screen and (max-width: 900px) {
+  .pony-corner-mascot {
+    width: 64px;
+    height: 64px;
+    right: 10px;
+    bottom: 10px;
+  }
+}
+
+@media print {
+  .pony-corner-mascot {
+    display: none !important;
+  }
 }

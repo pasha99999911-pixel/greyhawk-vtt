@@ -1,4 +1,4 @@
-export type AppTab = 'hub' | 'combat' | 'map' | 'lore' | 'mechanics' | 'party' | 'calendar' | 'dice' | 'sheet' | 'accounts';
+export type AppTab = 'hub' | 'combat' | 'plot' | 'map' | 'lore' | 'mechanics' | 'party' | 'calendar' | 'dice' | 'sheet' | 'accounts';
 
 export interface AccessRule {
   mode: 'all' | 'hidden' | 'selected';

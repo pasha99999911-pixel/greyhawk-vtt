@@ -251,6 +251,14 @@ export function BestiaryView() {
         isPlayer: false,
         isHorde: monster.isHorde,
         monsterId: monster.id,
+        cr: monster.cr,
+        dexMod,
+        defenses: {
+          dr: typeof monster.data.dr === 'string' ? monster.data.dr : undefined,
+          di: typeof monster.data.di === 'string' ? monster.data.di : undefined,
+          dv: typeof monster.data.dv === 'string' ? monster.data.dv : undefined,
+          ci: typeof monster.data.ci === 'string' ? monster.data.ci : undefined
+        },
         conditions: []
       };
 

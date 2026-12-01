@@ -1,0 +1,1 @@
+ALTER TABLE "campaign_plot_store" ADD COLUMN "scene_sets" jsonb DEFAULT '[]'::jsonb NOT NULL;

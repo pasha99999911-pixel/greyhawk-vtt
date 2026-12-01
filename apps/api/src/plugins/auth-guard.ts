@@ -81,12 +81,17 @@ export async function createSessionCookie(
     expiresAt
   });
 
+  const protoHeader = reply.request.headers['x-forwarded-proto'];
+  const isHttps =
+    reply.request.protocol === 'https' ||
+    (typeof protoHeader === 'string' && protoHeader.split(',')[0].trim() === 'https');
+
   reply.setCookie(SESSION_COOKIE_NAME, rawToken, {
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
     expires: expiresAt,
-    secure: process.env.NODE_ENV === 'production'
+    secure: isHttps
   });
 
   return rawToken;

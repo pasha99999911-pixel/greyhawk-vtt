@@ -21,3 +21,19 @@ const EnvSchema = z.object({
 });
 
 export const env = EnvSchema.parse(process.env);
+
+const EXTRA_ALLOWED_ORIGINS = new Set(
+  env.CLIENT_ORIGIN.split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+);
+
+export function isAllowedOrigin(origin: string | undefined): boolean {
+  if (!origin) return true;
+  if (EXTRA_ALLOWED_ORIGINS.has(origin)) return true;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  if (/^https:\/\/[a-z0-9.-]+\.(trycloudflare\.com|lhr\.life|localhost\.run|serveo\.net|serveousercontent\.com|tunnl\.gg|loca\.lt)$/i.test(origin)) {
+    return true;
+  }
+  return false;
+}

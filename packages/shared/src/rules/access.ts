@@ -34,7 +34,7 @@ export function canViewItem(
 export function canAccessTab(tab: AppTab, viewer: Pick<PublicAccount, 'permissions'> | null, isDm: boolean): boolean {
   if (isDm) return true;
   if (tab === 'hub') return true;
-  if (tab === 'combat' || tab === 'accounts') return false;
+  if (tab === 'combat' || tab === 'accounts' || tab === 'plot') return false;
   if (!viewer) {
     return tab === 'map' || tab === 'lore' || tab === 'mechanics' || tab === 'party';
   }

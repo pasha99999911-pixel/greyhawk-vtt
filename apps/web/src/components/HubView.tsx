@@ -2,6 +2,7 @@ import { canAccessTab } from '@greyhawk/shared';
 import {
   Compass,
   Crown,
+  Heart,
   LogIn,
   Moon,
   Sun,
@@ -43,8 +44,16 @@ export function HubView() {
     <div className="hub-shell">
       <section className="hub-header">
         <div className="hub-title-group">
-          <div className="hub-brand-logo">
-            <Compass size={28} />
+          <div className="hub-brand-logo" style={theme === 'pony' ? { padding: 0, overflow: 'hidden' } : undefined}>
+            {theme === 'pony' ? (
+              <img
+                src="/themes/pony/pony_mascot.jpg"
+                alt="Май Литл Пони"
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              />
+            ) : (
+              <Compass size={28} />
+            )}
           </div>
           <div>
             <h1 className="hub-title">Серый Ястреб</h1>
@@ -55,8 +64,14 @@ export function HubView() {
         <div className="hub-actions">
           {roleBadge}
           <button type="button" className="btn" onClick={toggleTheme}>
-            {theme === 'cyberpunk' ? <Sun size={16} /> : <Moon size={16} />}
-            {theme === 'cyberpunk' ? 'Пергамент' : 'Киберпанк'}
+            {theme === 'cyberpunk' ? (
+              <Sun size={16} />
+            ) : theme === 'parchment' ? (
+              <Heart size={16} />
+            ) : (
+              <Moon size={16} />
+            )}
+            {theme === 'cyberpunk' ? 'Пергамент' : theme === 'parchment' ? 'Май Литл Пони' : 'Киберпанк'}
           </button>
           <button type="button" className="btn btn-primary" onClick={() => setLoginModalOpen(true)}>
             <LogIn size={16} />

@@ -122,17 +122,69 @@ test.describe('5 User Bugfixes Verification', () => {
       await page.getByRole('button', { name: new RegExp(`Тест-Лавка ${tag}`) }).click();
       await expect(page.getByText(`Клинок Рассвета ${tag}`)).toBeVisible();
 
+      // Verify AI JSON import for a shop (including markdown ```json fence)
+      await page.getByRole('button', { name: 'Импорт JSON' }).click();
+      const aiShopName = `ИИ-Лавка ${tag}`;
+      const fencedJson = '```json\n' + JSON.stringify({
+        name: aiShopName,
+        subtitle: 'Портовый рынок',
+        description: 'Сгенерированная лавка',
+        shopItems: [
+          { name: `Эликсир Совы ${tag}`, price: '75 зм', category: 'Зелья', stock: '2 шт.' }
+        ]
+      }) + '\n```';
+      await page.locator('.modal-dialog textarea').fill(fencedJson);
+      await page.getByRole('button', { name: 'Импортировать в Лор' }).click();
+      await expect(page.locator('.modal-dialog')).toBeHidden();
+      await expect(page.getByText(aiShopName).first()).toBeVisible();
+      await expect(page.getByText(`Эликсир Совы ${tag}`)).toBeVisible();
+      // Cleanup imported AI shop via Delete button in detail card
+      await page.locator('.split-detail-column .btn-danger').first().click();
+
       // -------------------------------------------------------------------
-      // BUG 2: Тариздун внутри списка богов, а не баннером сверху
+      // BUG 2: Тариздун внутри списка богов, читаем для Мастера, глитч+лаг для игроков
       // -------------------------------------------------------------------
       await page.getByRole('button', { name: 'Боги Оэрта' }).click();
-      // Top card area (outside split-detail-column) must NOT render a Tharizdun banner
       const tharizdunInList = page.locator('.split-list-column').getByRole('button', { name: /Тариздун/i });
-      if ((await tharizdunInList.count()) > 0) {
-        await expect(page.locator('.split-detail-column').getByText('3 цепи удерживают')).toHaveCount(0);
-        await tharizdunInList.first().click();
-        await expect(page.locator('.split-detail-column')).toContainText('Тариздун');
-        await expect(page.locator('.split-detail-column')).toContainText('333');
+      await expect(tharizdunInList.first()).toBeVisible({ timeout: 10_000 });
+      await tharizdunInList.first().click();
+      // DM sees clean readable poem without site corruption
+      await expect(page.locator('.split-detail-column')).toContainText('3 цепи держат Того, Кто Грядёт');
+      await expect(page.locator('.split-detail-column')).toContainText('Режим Мастера — читаемо');
+      await expect(page.locator('body')).not.toHaveClass(/tharizdun-corrupted/);
+      // Previewing player glitch mode activates site-lag anomaly, hides name/poem completely, and preserves 3
+      await page.getByRole('button', { name: 'Показать глитч игроков' }).click();
+      await expect(page.locator('body')).toHaveClass(/tharizdun-corrupted/);
+      await expect(page.locator('.tharizdun-poem-box')).toContainText('333');
+      await expect(page.locator('.tharizdun-poem-box')).not.toContainText('цепи');
+      await expect(page.locator('.tharizdun-card strong')).not.toContainText('ТАРИЗДУН');
+      await page.getByRole('button', { name: 'Вернуть читаемый текст' }).click();
+      await expect(page.locator('body')).not.toHaveClass(/tharizdun-corrupted/);
+
+      // Verify fresh guest/player context NEVER receives "Тариздун" or readable poem in API or UI
+      const guestContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      try {
+        const guestRes = await guestContext.request.get(`${API_BASE}/api/lore`);
+        const guestJson = await guestRes.json();
+        const thEntry = (guestJson.entries || []).find((e: { id: string }) => e.id === 'deity_tharizdun');
+        expect(thEntry).toBeTruthy();
+        expect(JSON.stringify(thEntry)).not.toContain('Тариздун');
+        expect(JSON.stringify(thEntry)).not.toContain('цепи держат');
+        expect(JSON.stringify(thEntry)).toContain('333');
+
+        const guestPage = await guestContext.newPage();
+        await guestPage.goto('/#lore');
+        await guestPage.getByRole('button', { name: 'Боги Оэрта' }).click();
+        await expect(guestPage.locator('.split-list-column')).not.toContainText('Тариздун');
+        const anomalyBtn = guestPage.locator('.split-list-column button').filter({ hasText: '333' }).first();
+        await expect(anomalyBtn).toBeVisible();
+        await anomalyBtn.click();
+        await expect(guestPage.locator('body')).toHaveClass(/tharizdun-corrupted/);
+        await expect(guestPage.locator('.split-detail-column')).not.toContainText('Тариздун');
+        await expect(guestPage.locator('.split-detail-column')).not.toContainText('цепи');
+        await expect(guestPage.locator('.tharizdun-poem-box')).toContainText('333');
+      } finally {
+        await guestContext.close();
       }
 
       // -------------------------------------------------------------------
@@ -199,6 +251,32 @@ test.describe('5 User Bugfixes Verification', () => {
       // Click Open in Lore navigates directly to the linked shop location
       await openLoreBtn.click();
       await expect(page.getByText(`Клинок Рассвета ${tag}`)).toBeVisible();
+
+      // -------------------------------------------------------------------
+      // INVENTORY 2-PAGE A4 SHEET VERIFICATION
+      // -------------------------------------------------------------------
+      await page.goto('/#sheet');
+      const sheetToolbar = page.locator('.sheet-toolbar');
+      const createBtn = page.getByRole('button', { name: /Создать лист \(2014\)/i });
+      await expect(sheetToolbar.or(createBtn).first()).toBeVisible({ timeout: 10_000 });
+      if (await createBtn.isVisible()) {
+        await createBtn.click();
+        await expect(sheetToolbar).toBeVisible({ timeout: 10_000 });
+      }
+      await page.getByRole('button', { name: 'Классический A4' }).click();
+
+      await page.getByRole('button', { name: 'Инв. 1' }).click();
+      const inv1 = page.locator('.lss-classic-page[data-page="inv1"]');
+      await expect(inv1).toBeVisible();
+      await expect(inv1).toContainText('Макс. вес');
+      await expect(inv1).not.toContainText('СБРОС РЮКЗАКА');
+      await expect(inv1.locator('.lss-grid-paper').first()).toBeVisible();
+
+      await page.getByRole('button', { name: 'Инв. 2' }).click();
+      const inv2 = page.locator('.lss-classic-page[data-page="inv2"]');
+      await expect(inv2).toBeVisible();
+      await expect(inv2.locator('.lss-inv-bags-table tbody tr')).toHaveCount(6);
+      await expect(inv2).toContainText('Содержимое волшебной сумки и хранилищ');
     } finally {
       await context.close();
     }

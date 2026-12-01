@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { canAccessTab } from '@greyhawk/shared';
 import { ShieldAlert } from 'lucide-react';
 import { BlackwallCanvas } from './components/BlackwallCanvas';
+import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { HubView } from './components/HubView';
 import { NavigationShell } from './components/NavigationShell';
 import { ToastBanner } from './components/ToastBanner';
@@ -17,6 +18,8 @@ import { CalendarWeatherView } from './features/calendar/CalendarWeatherView';
 import { PartyPortalView } from './features/party/PartyPortalView';
 import { CombatTrackerView } from './features/combat/CombatTrackerView';
 import { DicePanel } from './features/combat/DicePanel';
+import { DmScreenModal } from './features/combat/DmScreenModal';
+import { PlotView } from './features/plot/PlotView';
 import { CharacterSheetView } from './features/sheet/CharacterSheetView';
 import { useEffectiveViewer } from './hooks/useAuth';
 import { initSocketListeners } from './lib/socket';
@@ -83,6 +86,10 @@ export function App() {
       return <CombatTrackerView />;
     }
 
+    if (activeTab === 'plot') {
+      return <PlotView />;
+    }
+
     if (activeTab === 'dice') {
       return <DicePanel />;
     }
@@ -117,6 +124,8 @@ export function App() {
       <NavigationShell>{renderContent()}</NavigationShell>
       <RoleLoginModal />
       <SpellModal />
+      <GlobalSearchModal />
+      <DmScreenModal />
       <ToastBanner />
     </>
   );

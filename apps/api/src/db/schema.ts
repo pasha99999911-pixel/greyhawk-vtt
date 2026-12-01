@@ -111,6 +111,28 @@ export const compendiumFeats = pgTable('compendium_feats', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 });
 
+export const compendiumEntries = pgTable(
+  'compendium_entries',
+  {
+    slug: text('slug').primaryKey(),
+    category: text('category').$type<'race' | 'class' | 'background' | 'equipment'>().notNull(),
+    name: text('name').notNull(),
+    nameEn: text('name_en').notNull().default(''),
+    groupName: text('group_name').notNull().default(''),
+    subtitle: text('subtitle').notNull().default(''),
+    sourceGroup: text('source_group').notNull().default('Greyhawk Rebooted'),
+    homebrew: boolean('homebrew').notNull().default(true),
+    isDeleted: boolean('is_deleted').notNull().default(false),
+    access: jsonb('access').notNull().default({ mode: 'hidden', accounts: [] }),
+    data: jsonb('data').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (t) => [
+    index('compendium_entries_cat_name_idx').on(t.category, t.name),
+    index('compendium_entries_cat_group_idx').on(t.category, t.groupName)
+  ]
+);
+
 export const loreFolders = pgTable('lore_folders', {
   id: text('id').primaryKey(),
   kind: text('kind').$type<'locations' | 'characters' | 'lore'>().notNull(),
@@ -190,5 +212,13 @@ export const combatEncounters = pgTable('combat_encounters', {
   activeTurnIdx: integer('active_turn_idx').notNull().default(0),
   combatants: jsonb('combatants').notNull().default([]),
   diceLog: jsonb('dice_log').notNull().default([]),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+export const campaignPlotStore = pgTable('campaign_plot_store', {
+  id: text('id').primaryKey().default('default'),
+  sessions: jsonb('sessions').notNull().default([]),
+  sceneSets: jsonb('scene_sets').notNull().default([]),
+  quests: jsonb('quests').notNull().default([]),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 });

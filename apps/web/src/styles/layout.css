@@ -1212,6 +1212,57 @@ body {
   background: rgba(220, 38, 38, 0.1);
 }
 
+/* ==============================================================================
+   THARIZDUN CORRUPTED / SITE-LAG ANOMALY EFFECT (Players & DM Preview only)
+   ============================================================================== */
+@keyframes tharizdunScanDrift {
+  0% { background-position: 0 0; }
+  100% { background-position: 0 24px; }
+}
+
+@keyframes tharizdunMicroJitter {
+  0% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-2px, 1px, 0) skewX(-0.6deg); }
+  50% { transform: translate3d(2px, -1px, 0) skewX(0.7deg); }
+  75% { transform: translate3d(-1px, 1px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+body.tharizdun-corrupted::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9000;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(220, 38, 38, 0.05) 0px,
+      rgba(220, 38, 38, 0.05) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    radial-gradient(circle at 50% 50%, transparent 58%, rgba(127, 29, 29, 0.32) 100%);
+  animation: tharizdunScanDrift 1.4s linear infinite;
+}
+
+body.tharizdun-lag-spike .app-main {
+  animation: tharizdunMicroJitter 0.18s steps(3, end) infinite;
+  filter: contrast(1.16) saturate(1.25) drop-shadow(-2px 0 0 rgba(255, 0, 70, 0.35)) drop-shadow(2px 0 0 rgba(0, 240, 255, 0.25));
+}
+
+body.tharizdun-lag-spike .tharizdun-card.is-haunted {
+  transform: translate3d(1px, -1px, 0) skewX(-0.8deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.tharizdun-corrupted::after,
+  body.tharizdun-lag-spike .app-main {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
 .checkbox-row {
   display: flex;
   align-items: center;
@@ -1222,6 +1273,31 @@ body {
   border-radius: 6px;
   border: 1px solid var(--border-color);
   background: var(--bg-input);
+}
+
+/* Plot & Sessions Planner */
+.plot-split-layout {
+  display: grid;
+  grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.plot-sidebar {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.plot-read-aloud {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border-left: 3px solid var(--accent-gold, #d4a653);
+  border-top: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+  background: rgba(201, 154, 69, 0.08);
 }
 
 /* ==============================================================================
@@ -1290,6 +1366,16 @@ body {
 
   .gh-map-workspace {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plot-split-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plot-sidebar {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
   }
 
   .gh-map-stage {

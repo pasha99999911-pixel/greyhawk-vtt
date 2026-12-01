@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
-import { asc, desc, eq } from 'drizzle-orm';
+import { asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   AccessRuleSchema,
@@ -109,11 +109,59 @@ function toFolderDto(row: typeof loreFolders.$inferSelect): LoreFolderDto {
   };
 }
 
+function isTharizdunRow(row: typeof loreEntries.$inferSelect): boolean {
+  const meta = (row.meta && typeof row.meta === 'object' ? row.meta : {}) as Record<string, unknown>;
+  const lowId = row.id.toLowerCase();
+  const lowName = row.name.toLowerCase();
+  return (
+    meta.isTharizdun === true ||
+    lowId.includes('tharizdun') ||
+    lowName.includes('тариздун') ||
+    lowName.includes('tharizdun')
+  );
+}
+
+const REDACT_BLOCKS = ['░', '▒', '▓', '█'];
+
+function redactKeepingThree(src: string): string {
+  return Array.from(src)
+    .map((ch, i) => {
+      if (ch === '3' || ch === ' ' || ch === '\n' || ch === '\r') return ch;
+      return REDACT_BLOCKS[i % REDACT_BLOCKS.length];
+    })
+    .join('');
+}
+
 function toEntryDto(
   row: typeof loreEntries.$inferSelect,
   viewer: Parameters<typeof canViewItem>[1],
   isDm: boolean
 ): LoreEntryDto {
+  const tharizdun = isTharizdunRow(row);
+  const sanitizedMeta = isDm
+    ? ((row.meta && typeof row.meta === 'object' ? row.meta : {}) as Record<string, unknown>)
+    : sanitizeMetaForPlayer(row.meta, viewer);
+
+  if (!isDm && tharizdun) {
+    return {
+      id: row.id,
+      kind: row.kind,
+      folderId: row.folderId ?? null,
+      name: '░▒▓█▓▒░ (333)',
+      subtitle: '▓░▒ 3 ░▒▓',
+      pinned: row.pinned,
+      description: redactKeepingThree(row.description),
+      access: normalizeAccess(row.access),
+      meta: {
+        isAnomaly: true,
+        isTharizdun: true,
+        tharizdunVisibleToPlayers: sanitizedMeta.tharizdunVisibleToPlayers !== false
+      },
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString()
+    };
+  }
+
   const base: LoreEntryDto = {
     id: row.id,
     kind: row.kind,
@@ -123,9 +171,7 @@ function toEntryDto(
     pinned: row.pinned,
     description: row.description,
     access: normalizeAccess(row.access),
-    meta: isDm
-      ? ((row.meta && typeof row.meta === 'object' ? row.meta : {}) as Record<string, unknown>)
-      : sanitizeMetaForPlayer(row.meta, viewer),
+    meta: sanitizedMeta,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString()
   };
@@ -190,8 +236,67 @@ function isEntryVisible(
   return true;
 }
 
+const THARIZDUN_POEM = [
+  'В безмолвии за гранью звёздных врат,',
+  'Где гаснет свет и рушится уклад,',
+  '3 цепи держат Того, Кто Грядёт,',
+  '3 бездны стерегут Его оплот.',
+  '',
+  '3 имени стёрты из книг и скрижалей,',
+  '3 храма рассыпались в пепел печалей,',
+  'Но шёпот сквозь трещины снова звучит —',
+  '3 раза в тиши замирает гранит.',
+  '',
+  'Когда 3 ключа соберутся во тьме,',
+  'И 3 печати растают в огне,',
+  'Проснётся Скованный, вечный, слепой —',
+  'И 333 удара накроют покой.'
+].join('\n');
+
+let tharizdunEnsured = false;
+
+async function ensureTharizdunDeity(): Promise<void> {
+  if (tharizdunEnsured) return;
+  const deities = await db.select({ id: loreEntries.id, name: loreEntries.name }).from(loreEntries).where(eq(loreEntries.kind, 'deity'));
+  const exists = deities.some(
+    (d) =>
+      d.id.toLowerCase().includes('tharizdun') ||
+      d.name.toLowerCase().includes('тариздун') ||
+      d.name.toLowerCase().includes('tharizdun')
+  );
+  if (!exists) {
+    await db
+      .insert(loreEntries)
+      .values({
+        id: 'deity_tharizdun',
+        kind: 'deity',
+        folderId: null,
+        name: 'Тариздун (333)',
+        subtitle: 'Скованный Бог • Тьма, Безумие, Разрушение • Заточённое божество',
+        pinned: false,
+        description: THARIZDUN_POEM,
+        dmNotes:
+          'Заточённый бог Бездны. Для игроков текст стиха искажается с сохранением всех цифр 3 и визуальными сбоями сайта; Мастер видит полный текст чисто. Видимость для игроков переключается кнопкой в карточке.',
+        access: { mode: 'all', accounts: [] },
+        meta: {
+          rank: 'Заточённое божество',
+          alignment: 'Хаотично-злое',
+          domains: 'Тьма, Безумие, Смерть, Разрушение',
+          symbol: 'Тёмная спираль и перевёрнутый зиккурат (3)',
+          isTharizdun: true,
+          tharizdunVisibleToPlayers: true
+        },
+        createdAt: new Date(),
+        updatedAt: new Date()
+      })
+      .onConflictDoNothing();
+  }
+  tharizdunEnsured = true;
+}
+
 export const loreRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/api/lore', async (request, reply) => {
+    await ensureTharizdunDeity();
     const parsed = LoreQuerySchema.safeParse(request.query);
     if (!parsed.success) {
       return reply.code(400).send({ error: 'Некорректные параметры запроса lore' });
@@ -304,16 +409,73 @@ export const loreRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.delete('/api/lore/folders/:id', async (request, reply) => {
     if (!requireDm(request, reply)) return;
     const { id } = request.params as { id: string };
+    const { deleteContents, mode } = request.query as { deleteContents?: string; mode?: string };
+    const cascade = deleteContents === 'true' || deleteContents === '1' || mode === 'cascade';
+
+    const existingRows = await db.select().from(loreFolders).where(eq(loreFolders.id, id));
+    const existing = existingRows[0];
+    if (!existing) {
+      return reply.code(404).send({ error: 'Папка не найдена' });
+    }
+
+    if (cascade) {
+      const allFolders = await db.select({ id: loreFolders.id, parentId: loreFolders.parentId }).from(loreFolders);
+      const childrenByParent = new Map<string, string[]>();
+      for (const folder of allFolders) {
+        if (!folder.parentId) continue;
+        const list = childrenByParent.get(folder.parentId) ?? [];
+        list.push(folder.id);
+        childrenByParent.set(folder.parentId, list);
+      }
+
+      const folderIdSet = new Set<string>([id]);
+      const queue: string[] = [id];
+      while (queue.length > 0) {
+        const currentId = queue.shift()!;
+        const children = childrenByParent.get(currentId) ?? [];
+        for (const childId of children) {
+          if (!folderIdSet.has(childId)) {
+            folderIdSet.add(childId);
+            queue.push(childId);
+          }
+        }
+      }
+
+      const folderIds = Array.from(folderIdSet);
+      const deletedEntries = await db
+        .delete(loreEntries)
+        .where(inArray(loreEntries.folderId, folderIds))
+        .returning({ id: loreEntries.id });
+      const deletedFolders = await db
+        .delete(loreFolders)
+        .where(inArray(loreFolders.id, folderIds))
+        .returning({ id: loreFolders.id });
+
+      fastify.realtime?.emitPublic('lore:updated', { updatedAt: new Date().toISOString() });
+      return {
+        ok: true,
+        id,
+        deletedFoldersCount: deletedFolders.length,
+        deletedEntriesCount: deletedEntries.length
+      };
+    }
+
     const deleted = await db.delete(loreFolders).where(eq(loreFolders.id, id)).returning({ id: loreFolders.id });
     if (deleted.length === 0) {
       return reply.code(404).send({ error: 'Папка не найдена' });
     }
 
-    await db.update(loreEntries).set({ folderId: null, updatedAt: new Date() }).where(eq(loreEntries.folderId, id));
-    await db.update(loreFolders).set({ parentId: null, updatedAt: new Date() }).where(eq(loreFolders.parentId, id));
+    const fallbackParentId = existing.parentId ?? null;
+    await db.update(loreEntries).set({ folderId: fallbackParentId, updatedAt: new Date() }).where(eq(loreEntries.folderId, id));
+    await db.update(loreFolders).set({ parentId: fallbackParentId, updatedAt: new Date() }).where(eq(loreFolders.parentId, id));
 
     fastify.realtime?.emitPublic('lore:updated', { updatedAt: new Date().toISOString() });
-    return { ok: true, id };
+    return {
+      ok: true,
+      id,
+      deletedFoldersCount: deleted.length,
+      deletedEntriesCount: 0
+    };
   });
 
   // ---------------- ENTRIES CRUD (DM ONLY) ----------------

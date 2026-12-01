@@ -391,7 +391,7 @@
 }
 
 /* Mobile <= 900px */
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   .lss-classic-spellcards-page {
     padding: 10px 8px !important;
   }
